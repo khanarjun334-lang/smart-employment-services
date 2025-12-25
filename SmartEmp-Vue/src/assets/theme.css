@@ -1,0 +1,55 @@
+/* Qoder 主题色配置 - 黑绿白配色 */
+
+/* 覆盖 Element Plus 主色 */
+:root {
+  /* 主题绿色 */
+  --el-color-primary: #67C23A;
+  --el-color-primary-light-3: #85CE61;
+  --el-color-primary-light-5: #95D475;
+  --el-color-primary-light-7: #B3E19D;
+  --el-color-primary-light-8: #C2E7B0;
+  --el-color-primary-light-9: #D1EDC4;
+  --el-color-primary-dark-2: #529B2E;
+  
+  /* 成功色也用绿色 */
+  --el-color-success: #67C23A;
+  --el-color-success-light-3: #85CE61;
+  --el-color-success-light-5: #95D475;
+  --el-color-success-light-7: #B3E19D;
+  --el-color-success-light-8: #C2E7B0;
+  --el-color-success-light-9: #D1EDC4;
+  --el-color-success-dark-2: #529B2E;
+}
+
+/* 覆盖按钮样式 */
+.el-button--primary {
+  --el-button-bg-color: #67C23A;
+  --el-button-border-color: #67C23A;
+  --el-button-hover-bg-color: #85CE61;
+  --el-button-hover-border-color: #85CE61;
+  --el-button-active-bg-color: #529B2E;
+  --el-button-active-border-color: #529B2E;
+}
+
+.el-button--success {
+  --el-button-bg-color: #67C23A;
+  --el-button-border-color: #67C23A;
+  --el-button-hover-bg-color: #85CE61;
+  --el-button-hover-border-color: #85CE61;
+  --el-button-active-bg-color: #529B2E;
+  --el-button-active-border-color: #529B2E;
+}
+
+/* 菜单激活状态 */
+.el-menu-item.is-active {
+  color: #67C23A !important;
+  background-color: rgba(103, 194, 58, 0.1) !important;
+}
+
+.el-sub-menu__title:hover {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+.el-menu-item:hover {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
