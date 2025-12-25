@@ -1,7 +1,34 @@
 package com.niit.hht.modules.job.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.niit.hht.modules.job.dto.JobApplicationDTO;
 import com.niit.hht.modules.job.entity.JobApplication;
 
 public interface JobApplicationService extends IService<JobApplication> {
+    
+    /**
+     * 投递简历
+     */
+    Long applyJob(JobApplicationDTO dto, Long userId);
+    
+    /**
+     * 获取求职者投递记录
+     */
+    IPage<JobApplicationDTO> getSeekerApplications(Long userId, Integer page, Integer size, Integer status);
+    
+    /**
+     * 获取企业收到的投递
+     */
+    IPage<JobApplicationDTO> getCompanyApplications(Long companyId, Integer page, Integer size, Integer status);
+    
+    /**
+     * 更新投递状态
+     */
+    void updateApplicationStatus(Long id, Integer status, String feedback, Long userId);
+    
+    /**
+     * 邀请面试
+     */
+    void inviteInterview(Long id, JobApplicationDTO dto, Long userId);
 }

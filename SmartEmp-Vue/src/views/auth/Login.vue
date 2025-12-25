@@ -211,8 +211,24 @@ const handleLogin = async () => {
           
           ElMessage.success('登录成功')
           
-          // 跳转到主页
-          router.push('/')
+          // 根据用户类型跳转到对应页面
+          // 1: 求职者, 2: 企业, 3: 高校, 4: 管理员
+          switch (userType) {
+            case 4: // 管理员
+              router.push('/admin/system/user')
+              break
+            case 1: // 求职者
+              router.push('/seeker/jobs')
+              break
+            case 2: // 企业
+              router.push('/company/positions')
+              break
+            case 3: // 高校
+              router.push('/university/dashboard')
+              break
+            default:
+              router.push('/')
+          }
         } else {
           ElMessage.error(response.data.message || '登录失败')
         }

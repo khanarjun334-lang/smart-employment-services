@@ -1,7 +1,40 @@
 package com.niit.hht.modules.job.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.niit.hht.modules.job.dto.JobPositionDTO;
+import com.niit.hht.modules.job.dto.JobSearchDTO;
 import com.niit.hht.modules.job.entity.JobPosition;
 
 public interface JobPositionService extends IService<JobPosition> {
+    
+    /**
+     * 发布职位
+     */
+    Long publishPosition(JobPositionDTO dto, Long userId);
+    
+    /**
+     * 搜索职位（分页）
+     */
+    IPage<JobPositionDTO> searchPositions(JobSearchDTO searchDTO);
+    
+    /**
+     * 获取职位详情
+     */
+    JobPositionDTO getPositionDetail(Long id, boolean incrementView);
+    
+    /**
+     * 更新职位信息
+     */
+    void updatePosition(Long id, JobPositionDTO dto, Long userId);
+    
+    /**
+     * 更改职位状态
+     */
+    void changePositionStatus(Long id, Integer status, Long userId);
+    
+    /**
+     * 增加职位投递次数
+     */
+    void incrementApplyCount(Long positionId);
 }

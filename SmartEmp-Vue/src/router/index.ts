@@ -1,6 +1,21 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
+import SeekerLayout from '@/layouts/SeekerLayout.vue'
 import { ElMessage } from 'element-plus'
+
+/**
+ * 用户角色类型定义
+ * 1: 求职者
+ * 2: 企业
+ * 3: 高校
+ * 4: 管理员
+ */
+enum UserType {
+  SEEKER = 1,
+  COMPANY = 2,
+  UNIVERSITY = 3,
+  ADMIN = 4
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -12,110 +27,266 @@ const router = createRouter({
       component: () => import('@/views/auth/Login.vue'),
       meta: { title: '登录', requiresAuth: false }
     },
-    // 主应用
+    
+    // ========== 后台管理系统(仅管理员) ==========
     {
-      path: '/',
+      path: '/admin',
       component: MainLayout,
-      redirect: '/system/user',
+      redirect: '/admin/system/user',
+      meta: { requiresAuth: true, allowedRoles: [UserType.ADMIN] },
       children: [
         // 系统管理
         {
-          path: '/system/user',
+          path: '/admin/system/user',
           name: 'SystemUser',
           component: () => import('@/views/system/user/index.vue'),
-          meta: { title: '用户管理' }
+          meta: { title: '用户管理', allowedRoles: [UserType.ADMIN] }
         },
         {
-          path: '/system/role',
+          path: '/admin/system/role',
           name: 'SystemRole',
           component: () => import('@/views/system/role/index.vue'),
-          meta: { title: '角色管理' }
+          meta: { title: '角色管理', allowedRoles: [UserType.ADMIN] }
         },
         {
-          path: '/system/permission',
+          path: '/admin/system/permission',
           name: 'SystemPermission',
           component: () => import('@/views/system/permission/index.vue'),
-          meta: { title: '权限管理' }
+          meta: { title: '权限管理', allowedRoles: [UserType.ADMIN] }
         },
         // 求职者管理
         {
-          path: '/seeker/list',
+          path: '/admin/seeker/list',
           name: 'SeekerList',
           component: () => import('@/views/seeker/list/index.vue'),
-          meta: { title: '求职者列表' }
+          meta: { title: '求职者列表', allowedRoles: [UserType.ADMIN] }
         },
         {
-          path: '/seeker/resume',
+          path: '/admin/seeker/resume',
           name: 'SeekerResume',
           component: () => import('@/views/seeker/resume/index.vue'),
-          meta: { title: '简历管理' }
+          meta: { title: '简历管理', allowedRoles: [UserType.ADMIN] }
         },
         // 企业管理
         {
-          path: '/company/list',
+          path: '/admin/company/list',
           name: 'CompanyList',
           component: () => import('@/views/company/list/index.vue'),
-          meta: { title: '企业列表' }
+          meta: { title: '企业列表', allowedRoles: [UserType.ADMIN] }
         },
         // 职位管理
         {
-          path: '/job/position',
+          path: '/admin/job/position',
           name: 'JobPosition',
           component: () => import('@/views/job/position/index.vue'),
-          meta: { title: '职位列表' }
+          meta: { title: '职位列表', allowedRoles: [UserType.ADMIN] }
         },
         {
-          path: '/job/category',
+          path: '/admin/job/category',
           name: 'JobCategory',
           component: () => import('@/views/job/category/index.vue'),
-          meta: { title: '职位分类' }
+          meta: { title: '职位分类', allowedRoles: [UserType.ADMIN] }
         },
         {
-          path: '/job/application',
+          path: '/admin/job/application',
           name: 'JobApplication',
           component: () => import('@/views/job/application/index.vue'),
-          meta: { title: '投递记录' }
+          meta: { title: '投递记录', allowedRoles: [UserType.ADMIN] }
         },
         // 高校管理
         {
-          path: '/university/list',
+          path: '/admin/university/list',
           name: 'UniversityList',
           component: () => import('@/views/university/list/index.vue'),
-          meta: { title: '高校列表' }
+          meta: { title: '高校列表', allowedRoles: [UserType.ADMIN] }
         },
         {
-          path: '/university/employment',
+          path: '/admin/university/employment',
           name: 'UniversityEmployment',
           component: () => import('@/views/university/employment/index.vue'),
-          meta: { title: '就业统计' }
+          meta: { title: '就业统计', allowedRoles: [UserType.ADMIN] }
         }
       ]
+    },
+    
+    // ========== 求职者端页面 ==========
+    {
+      path: '/seeker',
+      component: SeekerLayout,
+      redirect: '/seeker/home',
+      meta: { requiresAuth: true, allowedRoles: [UserType.SEEKER] },
+      children: [
+        {
+          path: '/seeker/home',
+          name: 'SeekerHome',
+          component: () => import('@/views/seeker/home/SeekerHome.vue'),
+          meta: { title: '首页', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: '/seeker/jobs',
+          name: 'SeekerJobs',
+          component: () => import('@/views/seeker/jobs/JobSearch.vue'),
+          meta: { title: '职位搜索', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: '/seeker/companies',
+          name: 'SeekerCompanies',
+          component: () => import('@/views/seeker/companies/CompanyList.vue'),
+          meta: { title: '公司列表', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: '/seeker/announcements',
+          name: 'SeekerAnnouncements',
+          component: () => import('@/views/seeker/announcements/AnnouncementList.vue'),
+          meta: { title: '招聘公告', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: '/seeker/profile',
+          name: 'SeekerProfile',
+          component: () => import('@/views/seeker/profile/PersonalCenter.vue'),
+          meta: { title: '个人中心', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: '/seeker/resume-manage',
+          name: 'SeekerResumeManage',
+          component: () => import('@/views/seeker/resume/ResumeManage.vue'),
+          meta: { title: '我的简历', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: '/seeker/applications',
+          name: 'SeekerApplications',
+          component: () => import('@/views/seeker/applications/MyApplications.vue'),
+          meta: { title: '我的投递', allowedRoles: [UserType.SEEKER] }
+        }
+      ]
+    },
+    
+    // ========== 企业端页面 ==========
+    {
+      path: '/company',
+      component: MainLayout,
+      redirect: '/company/positions',
+      meta: { requiresAuth: true, allowedRoles: [UserType.COMPANY] },
+      children: [
+        {
+          path: '/company/positions',
+          name: 'CompanyPositions',
+          component: () => import('@/views/company/positions/PositionManage.vue'),
+          meta: { title: '职位管理', allowedRoles: [UserType.COMPANY] }
+        },
+        {
+          path: '/company/applications',
+          name: 'CompanyApplications',
+          component: () => import('@/views/company/applications/ApplicationManage.vue'),
+          meta: { title: '收到的简历', allowedRoles: [UserType.COMPANY] }
+        },
+        {
+          path: '/company/profile',
+          name: 'CompanyProfile',
+          component: () => import('@/views/company/profile/CompanyProfile.vue'),
+          meta: { title: '企业信息', allowedRoles: [UserType.COMPANY] }
+        }
+      ]
+    },
+    
+    // ========== 高校端页面(暂时保留) ==========
+    {
+      path: '/university',
+      component: MainLayout,
+      redirect: '/university/dashboard',
+      meta: { requiresAuth: true, allowedRoles: [UserType.UNIVERSITY] },
+      children: [
+        // 高校端页面待后续开发
+      ]
+    },
+
+    // 根路径重定向 - 根据角色跳转
+    {
+      path: '/',
+      redirect: (to) => {
+        const userType = parseInt(localStorage.getItem('userType') || '0')
+        switch (userType) {
+          case UserType.ADMIN:
+            return '/admin/system/user'
+          case UserType.SEEKER:
+            return '/seeker/home'
+          case UserType.COMPANY:
+            return '/company/positions'
+          case UserType.UNIVERSITY:
+            return '/university/dashboard'
+          default:
+            return '/login'
+        }
+      }
     }
   ]
 })
 
-// 路由守卫 - 检查登录状态
+// 路由守卫 - 检查登录状态和角色权限
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('token')
+  const userType = parseInt(localStorage.getItem('userType') || '0')
   
   // 如果访问登录页面
   if (to.path === '/login') {
-    // 如果已经登录，跳转到主页
-    if (token) {
-      next('/')
+    // 如果已经登录，根据角色跳转到对应首页
+    if (token && userType) {
+      switch (userType) {
+        case UserType.ADMIN:
+          next('/admin/system/user')
+          break
+        case UserType.SEEKER:
+          next('/seeker/home')
+          break
+        case UserType.COMPANY:
+          next('/company/positions')
+          break
+        case UserType.UNIVERSITY:
+          next('/university/dashboard')
+          break
+        default:
+          next()
+      }
     } else {
       next()
     }
     return
   }
   
-  // 其他页面需要登录
-  if (!token) {
+  // 检查是否需要登录
+  if (to.meta.requiresAuth !== false && !token) {
     ElMessage.warning('请先登录')
     next('/login')
-  } else {
-    next()
+    return
   }
+  
+  // 检查角色权限
+  if (to.meta.allowedRoles && Array.isArray(to.meta.allowedRoles)) {
+    const allowedRoles = to.meta.allowedRoles as number[]
+    if (!allowedRoles.includes(userType)) {
+      ElMessage.error('您没有权限访问该页面')
+      // 跳转到对应角色的首页
+      switch (userType) {
+        case UserType.ADMIN:
+          next('/admin/system/user')
+          break
+        case UserType.SEEKER:
+          next('/seeker/home')
+          break
+        case UserType.COMPANY:
+          next('/company/positions')
+          break
+        case UserType.UNIVERSITY:
+          next('/university/dashboard')
+          break
+        default:
+          next('/login')
+      }
+      return
+    }
+  }
+  
+  next()
 })
 
 export default router

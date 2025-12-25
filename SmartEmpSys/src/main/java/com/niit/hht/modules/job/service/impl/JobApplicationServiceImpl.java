@@ -1,11 +1,258 @@
 package com.niit.hht.modules.job.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.niit.hht.common.exception.BusinessException;
+import com.niit.hht.modules.company.entity.Company;
+import com.niit.hht.modules.company.mapper.CompanyMapper;
+import com.niit.hht.modules.job.dto.JobApplicationDTO;
 import com.niit.hht.modules.job.entity.JobApplication;
+import com.niit.hht.modules.job.entity.JobPosition;
 import com.niit.hht.modules.job.mapper.JobApplicationMapper;
+import com.niit.hht.modules.job.mapper.JobPositionMapper;
 import com.niit.hht.modules.job.service.JobApplicationService;
+import com.niit.hht.modules.job.service.JobPositionService;
+import com.niit.hht.modules.seeker.entity.JobSeeker;
+import com.niit.hht.modules.seeker.entity.Resume;
+import com.niit.hht.modules.seeker.mapper.JobSeekerMapper;
+import com.niit.hht.modules.seeker.mapper.ResumeMapper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class JobApplicationServiceImpl extends ServiceImpl<JobApplicationMapper, JobApplication> implements JobApplicationService {
+
+    private final JobPositionMapper jobPositionMapper;
+    private final ResumeMapper resumeMapper;
+    private final CompanyMapper companyMapper;
+    private final JobSeekerMapper jobSeekerMapper;
+    private final JobPositionService jobPositionService;
+
+    /**
+     * 投递简历
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long applyJob(JobApplicationDTO dto, Long userId) {
+        // 1. 验证职位是否存在且可投递
+        JobPosition position = jobPositionMapper.selectById(dto.getJobId());
+        if (position == null) {
+            throw new BusinessException("职位不存在");
+        }
+        
+        if (position.getStatus() != 1) {
+            throw new BusinessException("该职位不可投递");
+        }
+        
+        // 2. 验证简历是否存在且属于当前用户
+        Resume resume = resumeMapper.selectById(dto.getResumeId());
+        if (resume == null) {
+            throw new BusinessException("简历不存在");
+        }
+        
+        if (!resume.getUserId().equals(userId)) {
+            throw new BusinessException("无权使用该简历");
+        }
+        
+        // 3. 检查是否已经投递过
+        JobApplication existing = this.lambdaQuery()
+                .eq(JobApplication::getJobId, dto.getJobId())
+                .eq(JobApplication::getUserId, userId)
+                .one();
+        
+        if (existing != null) {
+            throw new BusinessException("已经投递过该职位");
+        }
+        
+        // 4. 创建投递记录
+        JobApplication application = new JobApplication();
+        application.setJobId(dto.getJobId());
+        application.setUserId(userId);
+        application.setResumeId(dto.getResumeId());
+        application.setCompanyId(position.getCompanyId());
+        application.setStatus(1);  // 已投递
+        application.setApplyTime(LocalDateTime.now());
+        
+        this.save(application);
+        
+        // 5. 增加职位投递次数
+        jobPositionService.incrementApplyCount(dto.getJobId());
+        
+        return application.getId();
+    }
+
+    /**
+     * 获取求职者投递记录
+     */
+    @Override
+    public IPage<JobApplicationDTO> getSeekerApplications(Long userId, Integer page, Integer size, Integer status) {
+        Page<JobApplication> pageParam = new Page<>(page, size);
+        
+        LambdaQueryWrapper<JobApplication> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(JobApplication::getUserId, userId);
+        
+        if (status != null) {
+            wrapper.eq(JobApplication::getStatus, status);
+        }
+        
+        wrapper.orderByDesc(JobApplication::getApplyTime);
+        
+        IPage<JobApplication> applicationPage = this.page(pageParam, wrapper);
+        
+        // 转换为DTO
+        Page<JobApplicationDTO> resultPage = new Page<>(applicationPage.getCurrent(), applicationPage.getSize(), applicationPage.getTotal());
+        List<JobApplicationDTO> dtoList = applicationPage.getRecords().stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+        resultPage.setRecords(dtoList);
+        
+        return resultPage;
+    }
+
+    /**
+     * 获取企业收到的投递
+     */
+    @Override
+    public IPage<JobApplicationDTO> getCompanyApplications(Long companyId, Integer page, Integer size, Integer status) {
+        Page<JobApplication> pageParam = new Page<>(page, size);
+        
+        LambdaQueryWrapper<JobApplication> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(JobApplication::getCompanyId, companyId);
+        
+        if (status != null) {
+            wrapper.eq(JobApplication::getStatus, status);
+        }
+        
+        wrapper.orderByDesc(JobApplication::getApplyTime);
+        
+        IPage<JobApplication> applicationPage = this.page(pageParam, wrapper);
+        
+        // 转换为DTO
+        Page<JobApplicationDTO> resultPage = new Page<>(applicationPage.getCurrent(), applicationPage.getSize(), applicationPage.getTotal());
+        List<JobApplicationDTO> dtoList = applicationPage.getRecords().stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+        resultPage.setRecords(dtoList);
+        
+        return resultPage;
+    }
+
+    /**
+     * 更新投递状态
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateApplicationStatus(Long id, Integer status, String feedback, Long userId) {
+        JobApplication application = this.getById(id);
+        if (application == null) {
+            throw new BusinessException("投递记录不存在");
+        }
+        
+        // 验证权限（只有企业可以更新状态）
+        Company company = companyMapper.selectOne(
+                new LambdaQueryWrapper<Company>()
+                        .eq(Company::getUserId, userId)
+        );
+        
+        if (company == null || !company.getId().equals(application.getCompanyId())) {
+            throw new BusinessException("无权限操作");
+        }
+        
+        application.setStatus(status);
+        application.setFeedback(feedback);
+        
+        // 如果是第一次查看，设置查看时间
+        if (status == 2 && application.getViewTime() == null) {
+            application.setViewTime(LocalDateTime.now());
+        }
+        
+        this.updateById(application);
+    }
+
+    /**
+     * 邀请面试
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void inviteInterview(Long id, JobApplicationDTO dto, Long userId) {
+        JobApplication application = this.getById(id);
+        if (application == null) {
+            throw new BusinessException("投递记录不存在");
+        }
+        
+        // 验证权限
+        Company company = companyMapper.selectOne(
+                new LambdaQueryWrapper<Company>()
+                        .eq(Company::getUserId, userId)
+        );
+        
+        if (company == null || !company.getId().equals(application.getCompanyId())) {
+            throw new BusinessException("无权限操作");
+        }
+        
+        // 更新面试信息
+        application.setStatus(3);  // 邀请面试
+        application.setInterviewTime(dto.getInterviewTime());
+        application.setInterviewAddress(dto.getInterviewAddress());
+        application.setInterviewRemark(dto.getInterviewRemark());
+        
+        this.updateById(application);
+    }
+
+    /**
+     * 转换实体为DTO
+     */
+    private JobApplicationDTO convertToDTO(JobApplication application) {
+        JobApplicationDTO dto = new JobApplicationDTO();
+        dto.setId(application.getId());
+        dto.setJobId(application.getJobId());
+        dto.setUserId(application.getUserId());
+        dto.setResumeId(application.getResumeId());
+        dto.setCompanyId(application.getCompanyId());
+        dto.setStatus(application.getStatus());
+        dto.setApplyTime(application.getApplyTime());
+        dto.setViewTime(application.getViewTime());
+        dto.setFeedback(application.getFeedback());
+        dto.setInterviewTime(application.getInterviewTime());
+        dto.setInterviewAddress(application.getInterviewAddress());
+        dto.setInterviewRemark(application.getInterviewRemark());
+        
+        // 填充职位信息
+        JobPosition position = jobPositionMapper.selectById(application.getJobId());
+        if (position != null) {
+            dto.setJobTitle(position.getTitle());
+        }
+        
+        // 填充企业信息
+        Company company = companyMapper.selectById(application.getCompanyId());
+        if (company != null) {
+            dto.setCompanyName(company.getCompanyName());
+            dto.setCompanyLogo(company.getCompanyLogo());
+        }
+        
+        // 填充简历信息
+        Resume resume = resumeMapper.selectById(application.getResumeId());
+        if (resume != null) {
+            dto.setResumeName(resume.getResumeName());
+        }
+        
+        // 填充求职者信息
+        JobSeeker seeker = jobSeekerMapper.selectOne(
+                new LambdaQueryWrapper<JobSeeker>()
+                        .eq(JobSeeker::getUserId, application.getUserId())
+        );
+        if (seeker != null) {
+            dto.setSeekerName(seeker.getRealName());
+        }
+        
+        return dto;
+    }
 }
