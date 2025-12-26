@@ -9,12 +9,18 @@
         :default-active="$route.path"
         router
         class="el-menu-vertical"
-        background-color="#2C3E50"
+        background-color="#1a1a2e"
         text-color="#B8C5D6"
         active-text-color="#67C23A"
       >
         <!-- 管理员菜单 -->
-        <template v-if="userType === 4">
+        <template v-if="userStore.isAdmin">
+          <!-- 仪表盘 -->
+          <el-menu-item index="/admin/dashboard">
+            <el-icon><DataAnalysis /></el-icon>
+            <span>数据看板</span>
+          </el-menu-item>
+          
           <el-sub-menu index="1">
             <template #title>
               <el-icon><Setting /></el-icon>
@@ -63,7 +69,7 @@
         </template>
 
         <!-- 求职者菜单 -->
-        <template v-else-if="userType === 1">
+        <template v-else-if="userStore.isSeeker">
           <el-menu-item index="/seeker/jobs">
             <el-icon><Briefcase /></el-icon>
             <span>职位搜索</span>
@@ -79,7 +85,7 @@
         </template>
 
         <!-- 企业菜单 -->
-        <template v-else-if="userType === 2">
+        <template v-else-if="userStore.isCompany">
           <el-menu-item index="/company/profile">
             <el-icon><OfficeBuilding /></el-icon>
             <span>企业信息</span>
@@ -94,8 +100,8 @@
           </el-menu-item>
         </template>
 
-        <!-- 高校菜单(待开发) -->
-        <template v-else-if="userType === 3">
+        <!-- 高校菜单 -->
+        <template v-else-if="userStore.isUniversity">
           <el-menu-item index="/university/dashboard">
             <el-icon><School /></el-icon>
             <span>数据看板</span>
@@ -112,12 +118,21 @@
           <span class="title">{{ systemTitle }}</span>
           <el-dropdown @command="handleCommand">
             <span class="user-info">
-              <el-icon><Avatar /></el-icon>
-              {{ username }}
+              <el-avatar :size="32" class="user-avatar">
+                {{ userStore.username.charAt(0).toUpperCase() }}
+              </el-avatar>
+              <span class="user-name">{{ userStore.username }}</span>
+              <span class="user-role">{{ userStore.roleName }}</span>
+              <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+                <el-dropdown-item command="profile">
+                  <el-icon><User /></el-icon>个人中心
+                </el-dropdown-item>
+                <el-dropdown-item command="logout" divided>
+                  <el-icon><SwitchButton /></el-icon>退出登录
+                </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -133,75 +148,80 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { Setting, User, OfficeBuilding, Briefcase, School, Avatar, Document, Position, Postcard } from '@element-plus/icons-vue'
+import { 
+  Setting, User, OfficeBuilding, Briefcase, School, 
+  Document, Position, Postcard, ArrowDown, SwitchButton, DataAnalysis
+} from '@element-plus/icons-vue'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
-const username = ref('')
-const userType = ref(0)
-
-// 用户角色枚举
-enum UserType {
-  SEEKER = 1,
-  COMPANY = 2,
-  UNIVERSITY = 3,
-  ADMIN = 4
-}
+const userStore = useUserStore()
 
 onMounted(() => {
-  // 从 localStorage 获取用户信息
-  username.value = localStorage.getItem('username') || '用户'
-  userType.value = parseInt(localStorage.getItem('userType') || '0')
+  // 初始化用户信息
+  userStore.initFromStorage()
 })
 
 // 根据角色计算标题
 const systemTitle = computed(() => {
-  switch (userType.value) {
-    case UserType.ADMIN:
-      return '后台管理系统'
-    case UserType.SEEKER:
-      return '求职者平台'
-    case UserType.COMPANY:
-      return '企业招聘平台'
-    case UserType.UNIVERSITY:
-      return '高校就业平台'
-    default:
-      return '智慧就业平台'
-  }
+  if (userStore.isAdmin) return '智慧就业管理后台'
+  if (userStore.isSeeker) return '求职者服务平台'
+  if (userStore.isCompany) return '企业招聘平台'
+  if (userStore.isUniversity) return '高校就业服务平台'
+  return '智慧就业服务平台'
 })
 
 // 根据角色计算Logo文字
 const logoText = computed(() => {
-  switch (userType.value) {
-    case UserType.ADMIN:
-      return '智慧就业管理'
-    case UserType.SEEKER:
-      return '求职者中心'
-    case UserType.COMPANY:
-      return '企业招聘'
-    case UserType.UNIVERSITY:
-      return '高校就业'
-    default:
-      return '智慧就业'
-  }
+  if (userStore.isAdmin) return '智慧就业管理'
+  if (userStore.isSeeker) return '求职者中心'
+  if (userStore.isCompany) return '企业招聘'
+  if (userStore.isUniversity) return '高校就业'
+  return '智慧就业'
 })
 
 const handleCommand = (command: string) => {
   if (command === 'logout') {
-    ElMessageBox.confirm('确定要退出登录吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    }).then(() => {
-      // 清除本地存储
-      localStorage.clear()
-      ElMessage.success('已退出登录')
-      // 跳转到登录页
-      router.push('/login')
-    })
+    handleLogout()
+  } else if (command === 'profile') {
+    // 根据角色跳转到对应的个人中心
+    if (userStore.isAdmin) {
+      router.push('/admin/profile')
+    } else if (userStore.isSeeker) {
+      router.push('/seeker/profile')
+    } else if (userStore.isCompany) {
+      router.push('/company/profile')
+    } else if (userStore.isUniversity) {
+      router.push('/university/profile')
+    }
   }
+}
+
+/**
+ * 退出登录
+ */
+const handleLogout = () => {
+  ElMessageBox.confirm(
+    '确定要退出登录吗？',
+    '退出确认',
+    {
+      confirmButtonText: '确定退出',
+      cancelButtonText: '取消',
+      type: 'warning',
+      showClose: false  // 不显示右上角关闭按钮
+    }
+  ).then(() => {
+    // 调用store的logout方法
+    userStore.logout()
+    ElMessage.success('已安全退出')
+    // 跳转到登录页
+    router.push('/login')
+  }).catch(() => {
+    // 取消退出
+  })
 }
 </script>
 
@@ -211,7 +231,7 @@ const handleCommand = (command: string) => {
 }
 
 .sidebar {
-  background-color: #2C3E50;
+  background-color: #1a1a2e;
   color: #fff;
 }
 
@@ -220,19 +240,22 @@ const handleCommand = (command: string) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #253544;
-  color: #67C23A;
-  font-size: 18px;
+  background-color: #16162a;
+  border-bottom: 1px solid rgba(103, 194, 58, 0.2);
 }
 
 .logo h2 {
   margin: 0;
   font-size: 18px;
+  color: #67C23A;
+  font-weight: 600;
+  letter-spacing: 1px;
 }
 
 .header {
   background-color: #fff;
   box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+  border-bottom: 2px solid #67C23A;
 }
 
 .header-content {
@@ -244,22 +267,69 @@ const handleCommand = (command: string) => {
 
 .title {
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 600;
+  color: #1a1a2e;
 }
 
 .user-info {
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  transition: background-color 0.3s;
+}
+
+.user-info:hover {
+  background-color: rgba(103, 194, 58, 0.1);
+}
+
+.user-avatar {
+  background-color: #67C23A;
+  color: #fff;
+  font-weight: 600;
+}
+
+.user-name {
+  font-weight: 500;
+  color: #1a1a2e;
+}
+
+.user-role {
+  font-size: 12px;
+  color: #67C23A;
+  background-color: rgba(103, 194, 58, 0.1);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.dropdown-icon {
+  color: #909399;
+  transition: transform 0.3s;
+}
+
+.user-info:hover .dropdown-icon {
+  color: #67C23A;
 }
 
 .main-content {
-  background-color: #f0f2f5;
+  background-color: #f5f7fa;
   padding: 20px;
 }
 
 .el-menu-vertical {
   border: none;
+}
+
+/* 菜单项样式优化 */
+:deep(.el-menu-item) {
+  margin: 4px 8px;
+  border-radius: 6px;
+}
+
+:deep(.el-sub-menu__title) {
+  margin: 4px 8px;
+  border-radius: 6px;
 }
 </style>

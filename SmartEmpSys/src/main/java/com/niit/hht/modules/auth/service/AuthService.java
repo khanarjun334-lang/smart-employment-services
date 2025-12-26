@@ -6,6 +6,9 @@ import com.niit.hht.common.utils.PasswordUtils;
 import com.niit.hht.modules.auth.dto.LoginRequest;
 import com.niit.hht.modules.auth.dto.LoginResponse;
 import com.niit.hht.modules.auth.dto.RegisterRequest;
+import com.niit.hht.modules.auth.dto.CurrentUserDTO;
+import com.niit.hht.modules.auth.dto.ResetPasswordRequest;
+import com.niit.hht.modules.auth.dto.SendCodeRequest;
 import com.niit.hht.modules.system.entity.SysRole;
 import com.niit.hht.modules.system.entity.SysUser;
 import com.niit.hht.modules.system.entity.SysUserRole;
@@ -17,6 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 认证服务
@@ -35,6 +41,12 @@ public class AuthService {
 
     @Autowired
     private JwtUtils jwtUtils;
+
+    /**
+     * 验证码缓存（Mock实现，生产环境应使用Redis）
+     * key: target(email/phone), value: code
+     */
+    private final Map<String, String> verificationCodeCache = new ConcurrentHashMap<>();
 
     /**
      * 用户登录
@@ -165,5 +177,81 @@ public class AuthService {
                 userRoleMapper.insert(userRole);
             }
         }
+    }
+
+    /**
+     * 获取当前用户信息
+     */
+    public CurrentUserDTO getCurrentUser(Long userId) {
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+
+        CurrentUserDTO dto = new CurrentUserDTO();
+        dto.setId(user.getId());
+        dto.setUsername(user.getUsername());
+        dto.setUserType(user.getUserType());
+        dto.setAvatar(user.getAvatar());
+        dto.setEmail(user.getEmail());
+        dto.setPhone(user.getPhone());
+        dto.setRealName(user.getUsername()); // SysUser没有realName字段，使用username代替
+        return dto;
+    }
+
+    /**
+     * 刷新Token
+     */
+    public String refreshToken(String token) {
+        if (!jwtUtils.validateToken(token)) {
+            throw new RuntimeException("Token无效或已过期");
+        }
+        return jwtUtils.refreshToken(token);
+    }
+
+    /**
+     * 发送验证码（Mock实现）
+     */
+    public void sendVerificationCode(SendCodeRequest request) {
+        // 生成6位随机验证码
+        String code = String.format("%06d", new Random().nextInt(1000000));
+        
+        // 存储验证码（Mock实现，实际应存入Redis并设置过期时间）
+        verificationCodeCache.put(request.getTarget(), code);
+        
+        // Mock: 打印验证码到控制台（实际应发送邮件或短信）
+        System.out.println("【智慧就业平台】验证码: " + code + " (发送到: " + request.getTarget() + ")");
+    }
+
+    /**
+     * 重置密码
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void resetPassword(ResetPasswordRequest request) {
+        // 验证验证码
+        String cachedCode = verificationCodeCache.get(request.getTarget());
+        if (cachedCode == null || !cachedCode.equals(request.getCode())) {
+            throw new RuntimeException("验证码错误或已过期");
+        }
+
+        // 查询用户（通过邮箱或手机号）
+        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SysUser::getDeleted, 0);
+        wrapper.and(w -> w.eq(SysUser::getEmail, request.getTarget())
+                         .or()
+                         .eq(SysUser::getPhone, request.getTarget()));
+        SysUser user = userMapper.selectOne(wrapper);
+
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+
+        // 更新密码
+        user.setPassword(PasswordUtils.encrypt(request.getNewPassword()));
+        user.setUpdateTime(LocalDateTime.now());
+        userMapper.updateById(user);
+
+        // 清除验证码
+        verificationCodeCache.remove(request.getTarget());
     }
 }

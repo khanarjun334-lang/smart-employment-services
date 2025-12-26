@@ -25,4 +25,9 @@ public interface CompanyService extends IService<Company> {
      * 审核企业认证（管理员）
      */
     void verifyCompany(Long companyId, Integer status, String remark);
+    
+    /**
+     * 根据用户ID获取企业信息
+     */
+    Company getByUserId(Long userId);
 }

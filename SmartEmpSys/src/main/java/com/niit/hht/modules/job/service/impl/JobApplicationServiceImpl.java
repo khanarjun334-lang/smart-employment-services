@@ -255,4 +255,22 @@ public class JobApplicationServiceImpl extends ServiceImpl<JobApplicationMapper,
         
         return dto;
     }
+
+    /**
+     * 获取投递详情
+     */
+    @Override
+    public JobApplicationDTO getApplicationDetail(Long id, Long userId) {
+        JobApplication application = this.getById(id);
+        if (application == null) {
+            throw new BusinessException("投递记录不存在");
+        }
+        
+        // 验证权限：只能查看自己的投递记录
+        if (!application.getUserId().equals(userId)) {
+            throw new BusinessException("无权限查看");
+        }
+        
+        return convertToDTO(application);
+    }
 }

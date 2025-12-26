@@ -8,4 +8,14 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class UniversityServiceImpl extends ServiceImpl<UniversityMapper, University> implements UniversityService {
+    
+    /**
+     * 根据用户ID获取高校信息
+     */
+    @Override
+    public University getByUserId(Long userId) {
+        return this.lambdaQuery()
+                .eq(University::getUserId, userId)
+                .one();
+    }
 }

@@ -120,4 +120,14 @@ public class CompanyServiceImpl extends ServiceImpl<CompanyMapper, Company> impl
         company.setVerifyTime(LocalDateTime.now());
         this.updateById(company);
     }
+    
+    /**
+     * 根据用户ID获取企业信息
+     */
+    @Override
+    public Company getByUserId(Long userId) {
+        return this.lambdaQuery()
+                .eq(Company::getUserId, userId)
+                .one();
+    }
 }

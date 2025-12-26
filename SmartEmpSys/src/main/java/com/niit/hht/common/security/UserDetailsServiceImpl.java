@@ -10,7 +10,6 @@ import com.niit.hht.modules.system.mapper.SysUserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -18,7 +17,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * Spring Security UserDetailsService 实现
@@ -69,10 +67,14 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             }
         }
 
-        return User.builder()
-                .username(sysUser.getUsername())
-                .password(sysUser.getPassword())
-                .authorities(authorities)
-                .build();
+        // 返回自定义的CustomUserDetails，包含userId和userType
+        return new CustomUserDetails(
+                sysUser.getId(),
+                sysUser.getUsername(),
+                sysUser.getPassword(),
+                sysUser.getUserType(),
+                sysUser.getStatus() == 1,
+                authorities
+        );
     }
 }

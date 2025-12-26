@@ -37,4 +37,9 @@ public interface JobPositionService extends IService<JobPosition> {
      * 增加职位投递次数
      */
     void incrementApplyCount(Long positionId);
+
+    /**
+     * 获取用户收藏的职位列表
+     */
+    IPage<JobPositionDTO> getCollectedPositions(Long userId, Integer page, Integer size);
 }

@@ -2,13 +2,12 @@ package com.niit.hht.modules.job.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.utils.SecurityUtils;
 import com.niit.hht.modules.job.dto.JobApplicationDTO;
 import com.niit.hht.modules.job.service.JobApplicationService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
@@ -30,7 +29,7 @@ public class JobApplicationSeekerController {
     @ApiOperation("投递简历")
     @PostMapping
     public Result<Long> applyJob(@Valid @RequestBody JobApplicationDTO dto) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getCurrentUserId();
         Long applicationId = jobApplicationService.applyJob(dto, userId);
         return Result.success(applicationId);
     }
@@ -44,7 +43,7 @@ public class JobApplicationSeekerController {
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "10") Integer size,
             @RequestParam(required = false) Integer status) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getCurrentUserId();
         IPage<JobApplicationDTO> result = jobApplicationService.getSeekerApplications(userId, page, size, status);
         return Result.success(result);
     }
@@ -55,22 +54,8 @@ public class JobApplicationSeekerController {
     @ApiOperation("获取投递详情")
     @GetMapping("/{id}")
     public Result<JobApplicationDTO> getApplicationDetail(@PathVariable Long id) {
-        // TODO: 实现获取投递详情，需要在Service中添加getApplicationDetail方法
-        return Result.failure("功能待实现");
-    }
-
-    /**
-     * 获取当前登录用户ID
-     */
-    private Long getCurrentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new RuntimeException("未登录");
-        }
-        Object principal = authentication.getPrincipal();
-        if (principal instanceof org.springframework.security.core.userdetails.User) {
-            return 1L;
-        }
-        throw new RuntimeException("无法获取用户信息");
+        Long userId = SecurityUtils.getCurrentUserId();
+        JobApplicationDTO dto = jobApplicationService.getApplicationDetail(id, userId);
+        return Result.success(dto);
     }
 }

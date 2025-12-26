@@ -10,8 +10,10 @@ import com.niit.hht.modules.company.mapper.CompanyMapper;
 import com.niit.hht.modules.job.dto.JobPositionDTO;
 import com.niit.hht.modules.job.dto.JobSearchDTO;
 import com.niit.hht.modules.job.entity.JobCategory;
+import com.niit.hht.modules.job.entity.JobCollection;
 import com.niit.hht.modules.job.entity.JobPosition;
 import com.niit.hht.modules.job.mapper.JobCategoryMapper;
+import com.niit.hht.modules.job.mapper.JobCollectionMapper;
 import com.niit.hht.modules.job.mapper.JobPositionMapper;
 import com.niit.hht.modules.job.service.JobPositionService;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,7 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
 
     private final CompanyMapper companyMapper;
     private final JobCategoryMapper jobCategoryMapper;
+    private final JobCollectionMapper jobCollectionMapper;
 
     /**
      * 发布职位
@@ -290,6 +293,39 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
             position.setApplyCount(position.getApplyCount() + 1);
             this.updateById(position);
         }
+    }
+
+    /**
+     * 获取用户收藏的职位列表
+     */
+    @Override
+    public IPage<JobPositionDTO> getCollectedPositions(Long userId, Integer page, Integer size) {
+        // 1. 查询用户收藏的职位ID列表
+        Page<JobCollection> collectionPage = new Page<>(page, size);
+        LambdaQueryWrapper<JobCollection> collectionWrapper = new LambdaQueryWrapper<>();
+        collectionWrapper.eq(JobCollection::getUserId, userId)
+                .orderByDesc(JobCollection::getCreateTime);
+        
+        IPage<JobCollection> collections = jobCollectionMapper.selectPage(collectionPage, collectionWrapper);
+        
+        // 2. 转换为职位DTO列表
+        Page<JobPositionDTO> resultPage = new Page<>(collections.getCurrent(), collections.getSize(), collections.getTotal());
+        
+        List<JobPositionDTO> dtoList = collections.getRecords().stream()
+                .map(collection -> {
+                    JobPosition position = this.getById(collection.getJobId());
+                    if (position != null) {
+                        JobPositionDTO dto = convertToDTO(position);
+                        dto.setCollectTime(collection.getCreateTime());
+                        return dto;
+                    }
+                    return null;
+                })
+                .filter(dto -> dto != null)
+                .collect(Collectors.toList());
+        
+        resultPage.setRecords(dtoList);
+        return resultPage;
     }
 
     /**

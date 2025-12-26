@@ -2,14 +2,13 @@ package com.niit.hht.modules.job.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.utils.SecurityUtils;
 import com.niit.hht.modules.job.dto.JobPositionDTO;
 import com.niit.hht.modules.job.dto.JobSearchDTO;
 import com.niit.hht.modules.job.service.JobPositionService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
@@ -31,7 +30,7 @@ public class JobPositionCompanyController {
     @ApiOperation("发布职位")
     @PostMapping
     public Result<Long> publishPosition(@Valid @RequestBody JobPositionDTO dto) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getCurrentUserId();
         Long positionId = jobPositionService.publishPosition(dto, userId);
         return Result.success(positionId);
     }
@@ -42,7 +41,7 @@ public class JobPositionCompanyController {
     @ApiOperation("获取企业发布的职位列表")
     @GetMapping
     public Result<IPage<JobPositionDTO>> getCompanyPositions(JobSearchDTO searchDTO) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getCurrentUserId();
         
         // 查询当前企业发布的职位（需要通过userId获取companyId）
         // 这里简化处理，实际应该先查询company表获取companyId
@@ -67,7 +66,7 @@ public class JobPositionCompanyController {
     @PutMapping("/{id}")
     public Result<String> updatePosition(@PathVariable Long id, 
                                         @Valid @RequestBody JobPositionDTO dto) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getCurrentUserId();
         jobPositionService.updatePosition(id, dto, userId);
         return Result.success("职位更新成功");
     }
@@ -79,7 +78,7 @@ public class JobPositionCompanyController {
     @PutMapping("/{id}/status")
     public Result<String> changePositionStatus(@PathVariable Long id, 
                                                @RequestParam Integer status) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getCurrentUserId();
         jobPositionService.changePositionStatus(id, status, userId);
         String message = status == 1 ? "职位已上架" : "职位已下架";
         return Result.success(message);
@@ -94,24 +93,5 @@ public class JobPositionCompanyController {
         // 这里应该做权限验证，确保只能删除自己发布的职位
         jobPositionService.removeById(id);
         return Result.success("职位已删除");
-    }
-
-    /**
-     * 获取当前登录用户ID
-     */
-    private Long getCurrentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new RuntimeException("未登录");
-        }
-        // 从Spring Security的UserDetails中获取用户ID
-        // 这里假设在UserDetails中存储了userId
-        Object principal = authentication.getPrincipal();
-        if (principal instanceof org.springframework.security.core.userdetails.User) {
-            // 实际应该从自定义的UserDetails实现中获取userId
-            // 这里暂时返回1L作为示例
-            return 1L;
-        }
-        throw new RuntimeException("无法获取用户信息");
     }
 }

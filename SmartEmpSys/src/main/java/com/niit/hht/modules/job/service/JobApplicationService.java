@@ -31,4 +31,9 @@ public interface JobApplicationService extends IService<JobApplication> {
      * 邀请面试
      */
     void inviteInterview(Long id, JobApplicationDTO dto, Long userId);
+
+    /**
+     * 获取投递详情
+     */
+    JobApplicationDTO getApplicationDetail(Long id, Long userId);
 }

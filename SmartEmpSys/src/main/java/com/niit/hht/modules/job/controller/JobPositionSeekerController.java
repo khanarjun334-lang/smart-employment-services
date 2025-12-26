@@ -2,6 +2,7 @@ package com.niit.hht.modules.job.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.utils.SecurityUtils;
 import com.niit.hht.modules.job.dto.JobPositionDTO;
 import com.niit.hht.modules.job.dto.JobSearchDTO;
 import com.niit.hht.modules.job.entity.JobCollection;
@@ -10,8 +11,6 @@ import com.niit.hht.modules.job.service.JobPositionService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -57,7 +56,7 @@ public class JobPositionSeekerController {
     @ApiOperation("收藏职位")
     @PostMapping("/{id}/collect")
     public Result<String> collectJob(@PathVariable Long id) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getCurrentUserId();
         
         // 检查是否已收藏
         JobCollection existing = jobCollectionService.lambdaQuery()
@@ -85,7 +84,7 @@ public class JobPositionSeekerController {
     @ApiOperation("取消收藏")
     @DeleteMapping("/{id}/collect")
     public Result<String> uncollectJob(@PathVariable Long id) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getCurrentUserId();
         
         jobCollectionService.lambdaUpdate()
                 .eq(JobCollection::getUserId, userId)
@@ -103,28 +102,8 @@ public class JobPositionSeekerController {
     public Result<IPage<JobPositionDTO>> getMyCollections(
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "10") Integer size) {
-        Long userId = getCurrentUserId();
-        
-        // TODO: 实现收藏列表查询，需要关联查询job_position表
-        // 这里简化处理，返回空列表
-        return Result.success(null);
-    }
-
-    /**
-     * 获取当前登录用户ID
-     */
-    private Long getCurrentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new RuntimeException("未登录");
-        }
-        // 从Spring Security的UserDetails中获取用户ID
-        Object principal = authentication.getPrincipal();
-        if (principal instanceof org.springframework.security.core.userdetails.User) {
-            // 实际应该从自定义的UserDetails实现中获取userId
-            // 这里暂时返回1L作为示例
-            return 1L;
-        }
-        throw new RuntimeException("无法获取用户信息");
+        Long userId = SecurityUtils.getCurrentUserId();
+        IPage<JobPositionDTO> result = jobPositionService.getCollectedPositions(userId, page, size);
+        return Result.success(result);
     }
 }
