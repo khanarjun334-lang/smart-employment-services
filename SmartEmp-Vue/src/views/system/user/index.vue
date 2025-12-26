@@ -1,42 +1,39 @@
 <template>
   <div class="user-container">
-    <!-- 搜索栏 -->
-    <el-card class="search-card">
-      <el-form :inline="true" :model="searchForm" class="search-form">
-        <el-form-item label="用户名">
-          <el-input v-model="searchForm.username" placeholder="请输入用户名" clearable style="width: 150px" />
-        </el-form-item>
-        <el-form-item label="邮箱">
-          <el-input v-model="searchForm.email" placeholder="请输入邮箱" clearable style="width: 180px" />
-        </el-form-item>
-        <el-form-item label="手机号">
-          <el-input v-model="searchForm.phone" placeholder="请输入手机号" clearable style="width: 150px" />
-        </el-form-item>
-        <el-form-item label="用户类型">
-          <el-select v-model="searchForm.userType" placeholder="全部" clearable style="width: 120px">
-            <el-option label="求职者" :value="1" />
-            <el-option label="企业" :value="2" />
-            <el-option label="高校" :value="3" />
-            <el-option label="管理员" :value="4" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="searchForm.status" placeholder="全部" clearable style="width: 100px">
-            <el-option label="启用" :value="1" />
-            <el-option label="禁用" :value="0" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button :icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
-
-    <!-- 操作栏 -->
-    <el-card class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-left">
+    <!-- 搜索栏 + 操作按钮 -->
+    <el-card class="toolbar-card">
+      <div class="toolbar-wrapper">
+        <!-- 左侧：搜索区域 -->
+        <div class="search-area">
+          <el-form :inline="true" :model="searchForm" class="search-form">
+            <el-form-item label="用户名">
+              <el-input v-model="searchForm.username" placeholder="请输入用户名" clearable style="width: 120px" />
+            </el-form-item>
+            <el-form-item label="手机号">
+              <el-input v-model="searchForm.phone" placeholder="请输入手机号" clearable style="width: 120px" />
+            </el-form-item>
+            <el-form-item label="用户类型">
+              <el-select v-model="searchForm.userType" placeholder="全部" clearable style="width: 100px">
+                <el-option label="求职者" :value="1" />
+                <el-option label="企业" :value="2" />
+                <el-option label="高校" :value="3" />
+                <el-option label="管理员" :value="4" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="状态">
+              <el-select v-model="searchForm.status" placeholder="全部" clearable style="width: 80px">
+                <el-option label="启用" :value="1" />
+                <el-option label="禁用" :value="0" />
+              </el-select>
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
+              <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+        <!-- 右侧：操作按钮 -->
+        <div class="action-area">
           <el-button type="danger" :icon="Delete" :disabled="!selectedIds.length" @click="handleBatchDelete">
             批量删除 ({{ selectedIds.length }})
           </el-button>
@@ -51,13 +48,15 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-        </div>
-        <div class="toolbar-right">
           <el-button type="warning" :icon="Download" @click="handleExport">导出</el-button>
           <el-button type="info" :icon="Upload" @click="showImportDialog">导入</el-button>
           <el-button type="success" :icon="Plus" @click="handleAdd">新增用户</el-button>
         </div>
       </div>
+    </el-card>
+
+    <!-- 表格 -->
+    <el-card class="table-card">
 
       <!-- 表格 -->
       <el-table :data="tableData" border stripe v-loading="loading" @selection-change="handleSelectionChange">
@@ -377,10 +376,12 @@ onMounted(() => { loadData() })
 
 <style scoped>
 .user-container { padding: 0; }
-.search-card { margin-bottom: 16px; }
-.search-form { display: flex; flex-wrap: wrap; gap: 0; }
-.table-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.toolbar-left, .toolbar-right { display: flex; gap: 10px; }
+.toolbar-card { margin-bottom: 16px; }
+.toolbar-wrapper { display: flex; justify-content: space-between; align-items: center; }
+.search-area { flex: 1; }
+.search-form { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 0; }
+.search-form .el-form-item { margin-bottom: 0; margin-right: 12px; }
+.action-area { display: flex; gap: 10px; flex-shrink: 0; align-items: center; }
 .pagination-container { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid #ebeef5; }
 .pagination-info { color: #606266; font-size: 14px; }
 .import-content { padding: 10px 0; }
