@@ -75,6 +75,22 @@ export function getApplicationPage(params: PageQuery) {
   })
 }
 
+export function createApplication(data: JobApplication) {
+  return request<Result<void>>({
+    url: '/admin/job-applications',
+    method: 'post',
+    data
+  })
+}
+
+export function updateApplication(id: number, data: JobApplication) {
+  return request<Result<void>>({
+    url: `/admin/job-applications/${id}`,
+    method: 'put',
+    data
+  })
+}
+
 export function deleteApplication(id: number) {
   return request<Result<void>>({
     url: `/admin/job-applications/${id}`,

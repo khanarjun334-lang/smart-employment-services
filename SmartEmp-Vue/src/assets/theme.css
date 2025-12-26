@@ -1,8 +1,26 @@
-/* Qoder 主题色配置 - 黑绿白配色 */
+/* 智慧就业平台主题色配置 - 黑绿配色 */
+/* 注意：禁止使用渐变色 */
 
-/* 覆盖 Element Plus 主色 */
+/* ========== 主题色变量 ========== */
 :root {
   /* 主题绿色 */
+  --theme-primary: #67C23A;
+  --theme-primary-light: #85CE61;
+  --theme-primary-lighter: #95D475;
+  --theme-primary-dark: #529B2E;
+  
+  /* 深色背景 */
+  --theme-dark: #1a1a2e;
+  --theme-dark-light: #2C3E50;
+  --theme-dark-lighter: #34495E;
+  
+  /* 文字颜色 */
+  --theme-text-primary: #303133;
+  --theme-text-regular: #606266;
+  --theme-text-secondary: #909399;
+  --theme-text-light: #B8C5D6;
+  
+  /* Element Plus 主色覆盖 */
   --el-color-primary: #67C23A;
   --el-color-primary-light-3: #85CE61;
   --el-color-primary-light-5: #95D475;
@@ -21,7 +39,7 @@
   --el-color-success-dark-2: #529B2E;
 }
 
-/* 覆盖按钮样式 */
+/* ========== 按钮样式 ========== */
 .el-button--primary {
   --el-button-bg-color: #67C23A;
   --el-button-border-color: #67C23A;
@@ -40,7 +58,7 @@
   --el-button-active-border-color: #529B2E;
 }
 
-/* 菜单激活状态 */
+/* ========== 菜单样式 ========== */
 .el-menu-item.is-active {
   color: #67C23A !important;
   background-color: rgba(103, 194, 58, 0.1) !important;
@@ -52,4 +70,181 @@
 
 .el-menu-item:hover {
   background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* ========== MessageBox 弹窗样式 - 黑绿配色 ========== */
+.el-message-box {
+  --el-messagebox-title-color: #303133;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* 弹窗头部 - 深色背景（纯色，无渐变） */
+.el-message-box__header {
+  background-color: #1a1a2e;
+  padding: 15px 20px;
+}
+
+.el-message-box__title {
+  color: #ffffff !important;
+  font-weight: 500;
+}
+
+/* 隐藏右上角关闭按钮 */
+.el-message-box__headerbtn {
+  display: none !important;
+}
+
+/* 弹窗内容 */
+.el-message-box__content {
+  padding: 25px 20px;
+}
+
+.el-message-box__message {
+  color: #303133;
+}
+
+/* 弹窗图标 - 使用绿色 */
+.el-message-box__status.el-icon {
+  color: #67C23A !important;
+}
+
+/* 弹窗底部按钮 */
+.el-message-box__btns {
+  padding: 10px 20px 20px;
+}
+
+/* 确定按钮 - 绿色 */
+.el-message-box__btns .el-button--primary {
+  background-color: #67C23A;
+  border-color: #67C23A;
+}
+
+.el-message-box__btns .el-button--primary:hover {
+  background-color: #85CE61;
+  border-color: #85CE61;
+}
+
+.el-message-box__btns .el-button--primary:active {
+  background-color: #529B2E;
+  border-color: #529B2E;
+}
+
+/* 取消按钮 - 深色边框 */
+.el-message-box__btns .el-button--default {
+  border-color: #2C3E50;
+  color: #2C3E50;
+}
+
+.el-message-box__btns .el-button--default:hover {
+  border-color: #67C23A;
+  color: #67C23A;
+  background-color: rgba(103, 194, 58, 0.05);
+}
+
+/* ========== Message 消息提示样式 ========== */
+.el-message--success {
+  --el-message-bg-color: #f0f9eb;
+  --el-message-border-color: #e1f3d8;
+  --el-message-text-color: #67C23A;
+}
+
+.el-message--success .el-message__icon {
+  color: #67C23A;
+}
+
+/* ========== 表格样式 ========== */
+.el-table th.el-table__cell {
+  background-color: #f5f7fa;
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background-color: #fafafa;
+}
+
+/* ========== 分页样式 ========== */
+.el-pagination.is-background .el-pager li:not(.is-disabled).is-active {
+  background-color: #67C23A;
+}
+
+.el-pagination.is-background .el-pager li:not(.is-disabled):hover {
+  color: #67C23A;
+}
+
+/* ========== 标签样式 ========== */
+.el-tag--success {
+  --el-tag-bg-color: #f0f9eb;
+  --el-tag-border-color: #e1f3d8;
+  --el-tag-text-color: #67C23A;
+}
+
+/* ========== 链接样式 ========== */
+.el-link--primary {
+  --el-link-text-color: #67C23A;
+  --el-link-hover-text-color: #85CE61;
+}
+
+/* ========== 开关样式 ========== */
+.el-switch.is-checked .el-switch__core {
+  background-color: #67C23A;
+  border-color: #67C23A;
+}
+
+/* ========== 复选框样式 ========== */
+.el-checkbox__input.is-checked .el-checkbox__inner {
+  background-color: #67C23A;
+  border-color: #67C23A;
+}
+
+.el-checkbox__input.is-checked + .el-checkbox__label {
+  color: #67C23A;
+}
+
+/* ========== 单选框样式 ========== */
+.el-radio__input.is-checked .el-radio__inner {
+  background-color: #67C23A;
+  border-color: #67C23A;
+}
+
+.el-radio__input.is-checked + .el-radio__label {
+  color: #67C23A;
+}
+
+/* ========== 输入框聚焦样式 ========== */
+.el-input__wrapper:focus-within {
+  box-shadow: 0 0 0 1px #67C23A inset !important;
+}
+
+.el-select .el-input.is-focus .el-input__wrapper {
+  box-shadow: 0 0 0 1px #67C23A inset !important;
+}
+
+/* ========== 下拉菜单样式 - 黑绿配色 ========== */
+.el-dropdown-menu {
+  border: 1px solid #e4e7ed;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+
+.el-dropdown-menu__item {
+  color: #303133;
+}
+
+.el-dropdown-menu__item:not(.is-disabled):hover {
+  background-color: rgba(103, 194, 58, 0.1) !important;
+  color: #67C23A !important;
+}
+
+.el-dropdown-menu__item:not(.is-disabled):focus {
+  background-color: rgba(103, 194, 58, 0.1) !important;
+  color: #67C23A !important;
+}
+
+/* 下拉菜单图标颜色 */
+.el-dropdown-menu__item .el-icon {
+  color: inherit;
+}
+
+/* ========== Popper 下拉箭头样式 ========== */
+.el-popper.is-light .el-popper__arrow::before {
+  border-color: #e4e7ed;
 }

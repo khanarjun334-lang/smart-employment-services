@@ -3,7 +3,7 @@
     <!-- 顶部导航栏 -->
     <header class="header">
       <div class="header-container">
-        <div class="logo">
+        <div class="logo" @click="router.push('/seeker/home')">
           <h1>智慧就业平台</h1>
           <span class="logo-subtitle">Smart Employment</span>
         </div>
@@ -20,8 +20,10 @@
         <div class="header-right">
           <el-dropdown @command="handleCommand" trigger="click">
             <div class="user-info">
-              <el-avatar :size="32" :icon="UserFilled" />
-              <span class="username">{{ username }}</span>
+              <el-avatar :size="32" class="user-avatar">
+                {{ userStore.username.charAt(0).toUpperCase() }}
+              </el-avatar>
+              <span class="username">{{ userStore.username }}</span>
               <el-icon><ArrowDown /></el-icon>
             </div>
             <template #dropdown>
@@ -82,16 +84,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { UserFilled, ArrowDown, User, Document, Postcard, SwitchButton } from '@element-plus/icons-vue'
+import { ArrowDown, User, Document, Postcard, SwitchButton } from '@element-plus/icons-vue'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
-const username = ref('')
+const userStore = useUserStore()
 
 onMounted(() => {
-  username.value = localStorage.getItem('username') || '求职者'
+  userStore.initFromStorage()
 })
 
 const handleCommand = (command: string) => {
@@ -106,17 +109,31 @@ const handleCommand = (command: string) => {
       router.push('/seeker/applications')
       break
     case 'logout':
-      ElMessageBox.confirm('确定要退出登录吗?', '提示', {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }).then(() => {
-        localStorage.clear()
-        ElMessage.success('已退出登录')
-        router.push('/login')
-      })
+      handleLogout()
       break
   }
+}
+
+/**
+ * 退出登录
+ */
+const handleLogout = () => {
+  ElMessageBox.confirm(
+    '确定要退出登录吗？',
+    '退出确认',
+    {
+      confirmButtonText: '确定退出',
+      cancelButtonText: '取消',
+      type: 'warning',
+      showClose: false  // 不显示右上角关闭按钮
+    }
+  ).then(() => {
+    userStore.logout()
+    ElMessage.success('已安全退出')
+    router.push('/login')
+  }).catch(() => {
+    // 取消退出
+  })
 }
 </script>
 
@@ -129,8 +146,8 @@ const handleCommand = (command: string) => {
 }
 
 .header {
-  background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  background-color: #1a1a2e;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   position: sticky;
   top: 0;
   z-index: 1000;
@@ -150,6 +167,11 @@ const handleCommand = (command: string) => {
     align-items: baseline;
     gap: 12px;
     cursor: pointer;
+    transition: opacity 0.3s;
+    
+    &:hover {
+      opacity: 0.9;
+    }
     
     h1 {
       margin: 0;
@@ -170,14 +192,14 @@ const handleCommand = (command: string) => {
     
     .nav-item {
       padding: 8px 20px;
-      color: #ecf0f1;
+      color: #B8C5D6;
       text-decoration: none;
       border-radius: 4px;
       transition: all 0.3s;
       font-size: 16px;
       
       &:hover {
-        background-color: rgba(255, 255, 255, 0.1);
+        background-color: rgba(103, 194, 58, 0.1);
         color: #67c23a;
       }
       
@@ -192,15 +214,22 @@ const handleCommand = (command: string) => {
     .user-info {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       padding: 8px 16px;
       border-radius: 20px;
       cursor: pointer;
       transition: all 0.3s;
-      color: #ecf0f1;
+      color: #B8C5D6;
       
       &:hover {
-        background-color: rgba(255, 255, 255, 0.1);
+        background-color: rgba(103, 194, 58, 0.1);
+        color: #67c23a;
+      }
+      
+      .user-avatar {
+        background-color: #67c23a;
+        color: #fff;
+        font-weight: 600;
       }
       
       .username {
@@ -219,8 +248,8 @@ const handleCommand = (command: string) => {
 }
 
 .footer {
-  background-color: #2c3e50;
-  color: #ecf0f1;
+  background-color: #1a1a2e;
+  color: #B8C5D6;
   margin-top: 60px;
   
   .footer-container {
@@ -252,6 +281,7 @@ const handleCommand = (command: string) => {
       a {
         color: #95a5a6;
         text-decoration: none;
+        transition: color 0.3s;
         
         &:hover {
           color: #67c23a;
@@ -261,7 +291,7 @@ const handleCommand = (command: string) => {
   }
   
   .footer-bottom {
-    border-top: 1px solid #34495e;
+    border-top: 1px solid #2C3E50;
     padding-top: 20px;
     text-align: center;
     
