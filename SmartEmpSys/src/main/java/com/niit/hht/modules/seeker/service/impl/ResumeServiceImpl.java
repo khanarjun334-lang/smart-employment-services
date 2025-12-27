@@ -87,6 +87,73 @@ public class ResumeServiceImpl extends ServiceImpl<ResumeMapper, Resume> impleme
         resume.setIsPublic(dto.getIsPublic());
         
         this.updateById(resume);
+        
+        // 更新工作经历
+        if (dto.getWorkExperiences() != null) {
+            // 删除旧的工作经历
+            workExpMapper.delete(new LambdaQueryWrapper<ResumeWorkExp>().eq(ResumeWorkExp::getResumeId, id));
+            // 添加新的工作经历
+            for (int i = 0; i < dto.getWorkExperiences().size(); i++) {
+                ResumeWorkExpDTO expDTO = dto.getWorkExperiences().get(i);
+                ResumeWorkExp exp = new ResumeWorkExp();
+                BeanUtils.copyProperties(expDTO, exp);
+                exp.setId(null);
+                exp.setResumeId(id);
+                exp.setSortOrder(i);
+                workExpMapper.insert(exp);
+            }
+        }
+        
+        // 更新教育经历
+        if (dto.getEducations() != null) {
+            // 删除旧的教育经历
+            educationMapper.delete(new LambdaQueryWrapper<ResumeEducation>().eq(ResumeEducation::getResumeId, id));
+            // 添加新的教育经历
+            for (int i = 0; i < dto.getEducations().size(); i++) {
+                ResumeEducationDTO eduDTO = dto.getEducations().get(i);
+                ResumeEducation edu = new ResumeEducation();
+                BeanUtils.copyProperties(eduDTO, edu);
+                edu.setId(null);
+                edu.setResumeId(id);
+                edu.setSortOrder(i);
+                educationMapper.insert(edu);
+            }
+        }
+        
+        // 更新项目经历
+        if (dto.getProjects() != null) {
+            // 删除旧的项目经历
+            projectMapper.delete(new LambdaQueryWrapper<ResumeProject>().eq(ResumeProject::getResumeId, id));
+            // 添加新的项目经历
+            for (int i = 0; i < dto.getProjects().size(); i++) {
+                ResumeProjectDTO projDTO = dto.getProjects().get(i);
+                ResumeProject proj = new ResumeProject();
+                BeanUtils.copyProperties(projDTO, proj);
+                proj.setId(null);
+                proj.setResumeId(id);
+                proj.setSortOrder(i);
+                projectMapper.insert(proj);
+            }
+        }
+        
+        // 更新技能特长
+        if (dto.getSkills() != null) {
+            // 删除旧的技能特长
+            skillMapper.delete(new LambdaQueryWrapper<ResumeSkill>().eq(ResumeSkill::getResumeId, id));
+            // 添加新的技能特长
+            for (int i = 0; i < dto.getSkills().size(); i++) {
+                ResumeSkillDTO skillDTO = dto.getSkills().get(i);
+                ResumeSkill skill = new ResumeSkill();
+                BeanUtils.copyProperties(skillDTO, skill);
+                skill.setId(null);
+                skill.setResumeId(id);
+                skill.setSortOrder(i);
+                skillMapper.insert(skill);
+            }
+        }
+        
+        // 重新计算完整度
+        calculateCompleteness(id);
     }
 
     /**

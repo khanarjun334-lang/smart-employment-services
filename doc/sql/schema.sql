@@ -4,6 +4,8 @@
 -- 说明: 仅包含表结构定义，不含初始化数据
 -- 使用: 首次部署时执行此脚本创建表结构
 -- ============================================
+-- drop database smart_emp_db;
+
 SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS smart_emp_db CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE smart_emp_db;
@@ -40,7 +42,7 @@ CREATE TABLE `job_seeker` (
     `graduate_school` VARCHAR(100) COMMENT '毕业院校',
     `major` VARCHAR(100) COMMENT '专业',
     `graduate_year` INT COMMENT '毕业年份',
-    `work_years` INT DEFAULT 0 COMMENT '工作年限',
+    `work_years` VARCHAR(20) DEFAULT 0 COMMENT '工作年限',
     `current_city` VARCHAR(50) COMMENT '当前城市',
     `expected_city` VARCHAR(100) COMMENT '期望工作城市',
     `expected_salary_min` DECIMAL(10,2) COMMENT '期望薪资下限',
