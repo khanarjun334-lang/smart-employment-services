@@ -347,6 +347,18 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
     }
 
     /**
+     * 根据用户ID获取企业ID
+     */
+    @Override
+    public Long getCompanyIdByUserId(Long userId) {
+        Company company = companyMapper.selectOne(
+            new LambdaQueryWrapper<Company>()
+                .eq(Company::getUserId, userId)
+        );
+        return company != null ? company.getId() : null;
+    }
+
+    /**
      * 解析薪资范围字符串
      */
     private void parseSalaryRange(String salaryRange, JobPosition position) {

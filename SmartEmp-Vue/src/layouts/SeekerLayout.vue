@@ -14,6 +14,11 @@
           <router-link to="/seeker/jobs" class="nav-item">职位</router-link>
           <router-link to="/seeker/companies" class="nav-item">公司</router-link>
           <router-link to="/seeker/announcements" class="nav-item">招聘公告</router-link>
+          <router-link to="/seeker/chat" class="nav-item message-nav">
+            <el-badge :value="unreadCount" :hidden="unreadCount === 0" :max="99">
+              消息
+            </el-badge>
+          </router-link>
         </nav>
         
         <!-- 右侧用户信息 -->
@@ -84,18 +89,42 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowDown, User, Document, Postcard, SwitchButton } from '@element-plus/icons-vue'
+import { ArrowDown, User, Document, Postcard, SwitchButton, ChatDotRound } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
+import { seekerChatApi } from '@/api/chat'
 
 const router = useRouter()
 const userStore = useUserStore()
+const unreadCount = ref(0)
+let unreadTimer: number | null = null
 
 onMounted(() => {
   userStore.initFromStorage()
+  loadUnreadCount()
+  // 每30秒刷新一次未读数
+  unreadTimer = window.setInterval(loadUnreadCount, 30000)
 })
+
+onUnmounted(() => {
+  if (unreadTimer) {
+    clearInterval(unreadTimer)
+  }
+})
+
+// 加载未读消息数
+const loadUnreadCount = async () => {
+  try {
+    const res = await seekerChatApi.getUnreadCount()
+    if (res.code === 200) {
+      unreadCount.value = res.data || 0
+    }
+  } catch (e) {
+    console.error('获取未读数失败', e)
+  }
+}
 
 const handleCommand = (command: string) => {
   switch (command) {

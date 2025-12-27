@@ -34,14 +34,17 @@
             {{ formatTime(row.applyTime) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="320" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" size="small" text @click="viewResume(row)">
               查看简历
             </el-button>
+            <el-button type="success" size="small" text @click="handleChat(row)">
+              沟通
+            </el-button>
             <el-button 
               v-if="row.status < 3"
-              type="success" 
+              type="warning" 
               size="small" 
               text
               @click="inviteInterview(row)"
@@ -156,9 +159,13 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
-import axios from 'axios'
+import request from '@/utils/request'
+import { companyChatApi } from '@/api/chat'
+
+const router = useRouter()
 
 const applicationList = ref<any[]>([])
 const statusFilter = ref<number | undefined>(undefined)
@@ -180,7 +187,7 @@ const interviewForm = reactive({
 // 加载投递列表
 const handleSearch = async () => {
   try {
-    const response = await axios.get('http://localhost:8080/api/company/applications', {
+    const res = await request.get('/company/applications', {
       params: {
         page: page.value,
         size: size.value,
@@ -188,12 +195,12 @@ const handleSearch = async () => {
       }
     })
     
-    if (response.data.code === 200) {
-      applicationList.value = response.data.data.records
-      total.value = response.data.data.total
+    if (res.code === 200) {
+      applicationList.value = res.data.records
+      total.value = res.data.total
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '加载失败')
+    console.error('加载失败', error)
   }
 }
 
@@ -201,10 +208,10 @@ const handleSearch = async () => {
 const viewResume = async (application: any) => {
   try {
     // 获取简历详情
-    const response = await axios.get(`http://localhost:8080/api/seeker/resumes/${application.resumeId}`)
+    const res = await request.get(`/seeker/resumes/${application.resumeId}`)
     
-    if (response.data.code === 200) {
-      currentResume.value = response.data.data
+    if (res.code === 200) {
+      currentResume.value = res.data
       currentResume.value.seekerName = application.seekerName
       resumeVisible.value = true
       
@@ -214,7 +221,7 @@ const viewResume = async (application: any) => {
       }
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '加载失败')
+    ElMessage.error('加载失败')
   }
 }
 
@@ -235,18 +242,18 @@ const submitInterview = async () => {
   }
   
   try {
-    const response = await axios.post(
-      `http://localhost:8080/api/company/applications/${currentApplication.value.id}/interview`,
+    const res = await request.post(
+      `/company/applications/${currentApplication.value.id}/interview`,
       interviewForm
     )
     
-    if (response.data.code === 200) {
+    if (res.code === 200) {
       ElMessage.success('面试邀请已发送')
       interviewVisible.value = false
       handleSearch()
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '发送失败')
+    ElMessage.error('发送失败')
   }
 }
 
@@ -274,20 +281,20 @@ const handleStatusChange = async (application: any, command: string) => {
   }
   
   try {
-    const response = await axios.put(
-      `http://localhost:8080/api/company/applications/${application.id}/status`,
+    const res = await request.put(
+      `/company/applications/${application.id}/status`,
       null,
       {
         params: { status, feedback }
       }
     )
     
-    if (response.data.code === 200) {
+    if (res.code === 200) {
       ElMessage.success('操作成功')
       handleSearch()
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '操作失败')
+    ElMessage.error('操作失败')
   }
 }
 
@@ -295,6 +302,25 @@ const handleStatusChange = async (application: any, command: string) => {
 const formatTime = (time: string) => {
   if (!time) return '-'
   return new Date(time).toLocaleString()
+}
+
+// 发起聊天
+const handleChat = async (application: any) => {
+  if (!application.userId) {
+    ElMessage.warning('无法获取求职者信息')
+    return
+  }
+  
+  try {
+    const res = await companyChatApi.createOrGetSession(application.userId, application.jobId)
+    if (res.code === 200) {
+      router.push(`/company/chat/${res.data.id}`)
+    } else {
+      ElMessage.error(res.msg || '创建会话失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '创建会话失败')
+  }
 }
 
 onMounted(() => {

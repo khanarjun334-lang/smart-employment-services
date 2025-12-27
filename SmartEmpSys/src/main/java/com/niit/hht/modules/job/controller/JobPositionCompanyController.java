@@ -1,6 +1,7 @@
 package com.niit.hht.modules.job.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.Result;
 import com.niit.hht.common.utils.SecurityUtils;
 import com.niit.hht.modules.job.dto.JobPositionDTO;
@@ -43,8 +44,15 @@ public class JobPositionCompanyController {
     public Result<IPage<JobPositionDTO>> getCompanyPositions(JobSearchDTO searchDTO) {
         Long userId = SecurityUtils.getCurrentUserId();
         
-        // 查询当前企业发布的职位（需要通过userId获取companyId）
-        // 这里简化处理，实际应该先查询company表获取companyId
+        // 通过userId获取companyId
+        Long companyId = jobPositionService.getCompanyIdByUserId(userId);
+        if (companyId == null) {
+            return Result.success(new Page<>());
+        }
+        
+        // 设置companyId，只查询当前企业的职位
+        searchDTO.setCompanyId(companyId);
+        
         IPage<JobPositionDTO> page = jobPositionService.searchPositions(searchDTO);
         return Result.success(page);
     }

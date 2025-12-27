@@ -49,4 +49,9 @@ public interface JobPositionService extends IService<JobPosition> {
      * 获取用户收藏的职位列表
      */
     IPage<JobPositionDTO> getCollectedPositions(Long userId, Integer page, Integer size);
+
+    /**
+     * 根据用户ID获取企业ID
+     */
+    Long getCompanyIdByUserId(Long userId);
 }

@@ -1,119 +1,146 @@
 <template>
   <div class="companies-page">
-    <el-card class="filter-card">
-      <div class="filter-section">
-        <div class="filter-item">
-          <label>行业领域:</label>
-          <el-radio-group v-model="filters.industry" @change="handleSearch">
-            <el-radio-button label="">全部</el-radio-button>
-            <el-radio-button label="互联网">互联网</el-radio-button>
-            <el-radio-button label="金融">金融</el-radio-button>
-            <el-radio-button label="教育">教育</el-radio-button>
-            <el-radio-button label="制造业">制造业</el-radio-button>
-            <el-radio-button label="医疗健康">医疗健康</el-radio-button>
-          </el-radio-group>
-        </div>
-        
-        <div class="filter-item">
-          <label>公司规模:</label>
-          <el-radio-group v-model="filters.scale" @change="handleSearch">
-            <el-radio-button label="">全部</el-radio-button>
-            <el-radio-button label="0-20人">0-20人</el-radio-button>
-            <el-radio-button label="20-99人">20-99人</el-radio-button>
-            <el-radio-button label="100-499人">100-499人</el-radio-button>
-            <el-radio-button label="500-999人">500-999人</el-radio-button>
-            <el-radio-button label="1000人以上">1000人以上</el-radio-button>
-          </el-radio-group>
-        </div>
-        
-        <div class="filter-item">
-          <label>所在城市:</label>
-          <el-select v-model="filters.city" placeholder="选择城市" clearable @change="handleSearch">
-            <el-option label="北京" value="北京" />
-            <el-option label="上海" value="上海" />
-            <el-option label="广州" value="广州" />
-            <el-option label="深圳" value="深圳" />
-            <el-option label="杭州" value="杭州" />
-            <el-option label="成都" value="成都" />
-          </el-select>
-        </div>
-      </div>
-    </el-card>
-
-    <div class="companies-list">
-      <div 
-        v-for="company in companiesList" 
-        :key="company.id"
-        class="company-item"
-        @click="viewCompanyDetail(company.id)"
-      >
-        <div class="company-header">
-          <el-avatar :size="80" :src="company.logo" class="company-logo" />
-          <div class="company-basic">
-            <h3 class="company-name">{{ company.companyName }}</h3>
-            <div class="company-tags">
-              <el-tag size="small">{{ company.industry }}</el-tag>
-              <el-tag size="small" type="info">{{ company.scale }}</el-tag>
-              <el-tag size="small" type="success" v-if="company.verifyStatus === 2">
-                <el-icon><Select /></el-icon>
-                已认证
-              </el-tag>
-            </div>
-            <div class="company-location">
-              <el-icon><Location /></el-icon>
-              {{ company.city }} · {{ company.address }}
-            </div>
-          </div>
-          <div class="company-action">
-            <div class="job-count">在招 <span>{{ company.jobCount || 0 }}</span> 个职位</div>
-            <el-button type="primary" @click.stop="viewJobs(company.id)">
-              查看职位
-            </el-button>
-          </div>
-        </div>
-        
-        <div class="company-intro" v-if="company.introduction">
-          {{ company.introduction }}
-        </div>
-        
-        <div class="hot-jobs" v-if="company.hotJobs && company.hotJobs.length">
-          <div class="hot-jobs-title">热招职位:</div>
-          <div class="hot-jobs-list">
-            <div 
-              v-for="job in company.hotJobs.slice(0, 3)" 
-              :key="job.id"
-              class="hot-job-item"
-              @click.stop="viewJobDetail(job.id)"
-            >
-              <span class="job-name">{{ job.positionName }}</span>
-              <span class="job-salary">{{ job.salaryRange }}</span>
-            </div>
-          </div>
+    <!-- 筛选区域 -->
+    <div class="filter-section">
+      <div class="filter-group">
+        <span class="filter-label">行业领域:</span>
+        <div class="filter-options">
+          <button 
+            v-for="item in industryOptions" 
+            :key="item.value"
+            class="filter-btn"
+            :class="{ active: filters.industry === item.value }"
+            @click="setFilter('industry', item.value)"
+          >
+            {{ item.label }}
+          </button>
         </div>
       </div>
       
-      <el-empty v-if="companiesList.length === 0" description="暂无公司信息" />
+      <div class="filter-group">
+        <span class="filter-label">公司规模:</span>
+        <div class="filter-options">
+          <button 
+            v-for="item in scaleOptions" 
+            :key="item.value"
+            class="filter-btn"
+            :class="{ active: filters.scale === item.value }"
+            @click="setFilter('scale', item.value)"
+          >
+            {{ item.label }}
+          </button>
+        </div>
+      </div>
+      
+      <div class="filter-group">
+        <span class="filter-label">所在城市:</span>
+        <div class="filter-options">
+          <select v-model="filters.city" class="city-select" @change="handleSearch">
+            <option value="">全部城市</option>
+            <option v-for="city in cityOptions" :key="city" :value="city">{{ city }}</option>
+          </select>
+        </div>
+      </div>
     </div>
 
-    <el-pagination
-      v-if="total > 0"
-      v-model:current-page="page"
-      v-model:page-size="pageSize"
-      :page-sizes="[12, 24, 36, 48]"
-      :total="total"
-      layout="total, sizes, prev, pager, next, jumper"
-      class="pagination"
-      @size-change="handleSearch"
-      @current-change="handleSearch"
-    />
+    <!-- 公司列表 -->
+    <div class="companies-list">
+      <div v-if="loading" class="loading-state">
+        <div class="spinner"></div>
+        <p>加载中...</p>
+      </div>
+
+      <div v-else-if="companiesList.length === 0" class="empty-state">
+        <div class="empty-icon">🏢</div>
+        <p>暂无公司信息</p>
+      </div>
+
+      <template v-else>
+        <div 
+          v-for="company in companiesList" 
+          :key="company.id"
+          class="company-card"
+          @click="viewCompanyDetail(company.id)"
+        >
+          <div class="card-left">
+            <div class="company-logo">
+              <img v-if="company.companyLogo" :src="getLogoUrl(company.companyLogo)" alt="logo" />
+              <span v-else>{{ company.companyName?.charAt(0) }}</span>
+            </div>
+          </div>
+          
+          <div class="card-main">
+            <div class="card-top">
+              <h3 class="company-name">{{ company.companyName }}</h3>
+              <span v-if="company.verifyStatus === 2" class="verified-badge">
+                ✓ 已认证
+              </span>
+            </div>
+            
+            <div class="company-tags">
+              <span class="tag industry">{{ company.industry || '未知行业' }}</span>
+              <span class="tag scale">{{ company.scale || '规模未知' }}</span>
+              <span class="tag city">{{ company.city || '未知城市' }}</span>
+            </div>
+            
+            <p class="company-intro">
+              {{ company.description || '暂无公司简介' }}
+            </p>
+            
+            <div v-if="company.welfare" class="company-welfare">
+              <span class="welfare-label">福利:</span>
+              <span class="welfare-text">{{ company.welfare }}</span>
+            </div>
+          </div>
+          
+          <div class="card-right">
+            <div class="job-count">
+              <span class="count-num">{{ company.jobCount || 0 }}</span>
+              <span class="count-label">在招职位</span>
+            </div>
+            <button class="view-jobs-btn" @click.stop="viewJobs(company.id)">
+              查看职位
+            </button>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- 分页 -->
+    <div v-if="total > pageSize" class="pagination">
+      <button 
+        class="page-btn" 
+        :disabled="page === 1"
+        @click="changePage(page - 1)"
+      >
+        上一页
+      </button>
+      <div class="page-numbers">
+        <button 
+          v-for="p in displayPages" 
+          :key="p"
+          class="page-num"
+          :class="{ active: p === page }"
+          @click="changePage(p)"
+        >
+          {{ p }}
+        </button>
+      </div>
+      <button 
+        class="page-btn" 
+        :disabled="page >= totalPages"
+        @click="changePage(page + 1)"
+      >
+        下一页
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Location, Select } from '@element-plus/icons-vue'
-import axios from 'axios'
+import request from '@/utils/request'
 
 const router = useRouter()
 
@@ -123,29 +150,87 @@ const filters = reactive({
   city: ''
 })
 
+const industryOptions = [
+  { label: '全部', value: '' },
+  { label: '互联网', value: '互联网' },
+  { label: '金融', value: '金融' },
+  { label: '教育', value: '教育' },
+  { label: '制造业', value: '制造业' },
+  { label: '医疗健康', value: '医疗健康' }
+]
+
+const scaleOptions = [
+  { label: '全部', value: '' },
+  { label: '0-20人', value: '0-20人' },
+  { label: '20-99人', value: '20-99人' },
+  { label: '100-499人', value: '100-499人' },
+  { label: '500-999人', value: '500-999人' },
+  { label: '1000人以上', value: '1000人以上' }
+]
+
+const cityOptions = ['北京', '上海', '广州', '深圳', '杭州', '成都', '武汉', '南京']
+
 const page = ref(1)
-const pageSize = ref(12)
+const pageSize = ref(10)
 const total = ref(0)
+const loading = ref(false)
 const companiesList = ref<any[]>([])
+
+const totalPages = computed(() => Math.ceil(total.value / pageSize.value))
+
+const displayPages = computed(() => {
+  const pages: number[] = []
+  const start = Math.max(1, page.value - 2)
+  const end = Math.min(totalPages.value, page.value + 2)
+  for (let i = start; i <= end; i++) {
+    pages.push(i)
+  }
+  return pages
+})
+
+// 设置筛选条件
+const setFilter = (key: string, value: string) => {
+  (filters as any)[key] = value
+  page.value = 1
+  handleSearch()
+}
 
 // 搜索公司
 const handleSearch = async () => {
+  loading.value = true
   try {
-    const response = await axios.get('http://localhost:8080/api/seeker/companies', {
+    const res = await request.get('/seeker/companies', {
       params: {
         page: page.value,
         size: pageSize.value,
-        ...filters
+        industry: filters.industry || undefined,
+        scale: filters.scale || undefined,
+        city: filters.city || undefined
       }
     })
     
-    if (response.data.code === 200) {
-      companiesList.value = response.data.data.records
-      total.value = response.data.data.total
+    if (res.code === 200) {
+      companiesList.value = res.data.records || []
+      total.value = res.data.total || 0
     }
   } catch (error) {
     console.error('加载公司列表失败:', error)
+  } finally {
+    loading.value = false
   }
+}
+
+// 切换页码
+const changePage = (newPage: number) => {
+  page.value = newPage
+  handleSearch()
+}
+
+// 获取logo URL
+const getLogoUrl = (logo: string) => {
+  if (!logo) return ''
+  if (logo.startsWith('http')) return logo
+  return `http://localhost:8080${logo}`
 }
 
 // 查看公司详情
@@ -157,13 +242,8 @@ const viewCompanyDetail = (id: number) => {
 const viewJobs = (companyId: number) => {
   router.push({
     path: '/seeker/jobs',
-    query: { companyId }
+    query: { companyId: String(companyId) }
   })
-}
-
-// 查看职位详情
-const viewJobDetail = (id: number) => {
-  router.push(`/seeker/jobs/${id}`)
 }
 
 onMounted(() => {
@@ -173,160 +253,353 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .companies-page {
-  .filter-card {
-    margin-bottom: 24px;
+  min-height: calc(100vh - 200px);
+}
+
+.filter-section {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.filter-group {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  
+  &:last-child {
+    margin-bottom: 0;
+  }
+  
+  .filter-label {
+    min-width: 80px;
+    font-size: 14px;
+    color: #606266;
+    padding-top: 8px;
+  }
+  
+  .filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1;
+  }
+}
+
+.filter-btn {
+  padding: 8px 16px;
+  border: 1px solid #dcdfe6;
+  background: #fff;
+  color: #606266;
+  font-size: 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  
+  &:hover {
+    border-color: #67c23a;
+    color: #67c23a;
+  }
+  
+  &.active {
+    background: linear-gradient(135deg, #67c23a, #4a9c2d);
+    border-color: transparent;
+    color: #fff;
+  }
+}
+
+.city-select {
+  padding: 8px 32px 8px 16px;
+  border: 1px solid #dcdfe6;
+  border-radius: 20px;
+  font-size: 14px;
+  color: #606266;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23909399' d='M2 4l4 4 4-4z'/%3E%3C/svg%3E") no-repeat right 12px center;
+  appearance: none;
+  cursor: pointer;
+  min-width: 120px;
+  
+  &:focus {
+    outline: none;
+    border-color: #67c23a;
+  }
+}
+
+.companies-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.loading-state,
+.empty-state {
+  background: #fff;
+  border-radius: 12px;
+  padding: 80px 20px;
+  text-align: center;
+  color: #909399;
+  
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid #f0f0f0;
+    border-top-color: #67c23a;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+  
+  .empty-icon {
+    font-size: 64px;
+    margin-bottom: 16px;
+    opacity: 0.5;
+  }
+  
+  p {
+    margin: 0;
+    font-size: 16px;
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.company-card {
+  display: flex;
+  gap: 20px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  }
+}
+
+.card-left {
+  .company-logo {
+    width: 80px;
+    height: 80px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #67c23a, #4a9c2d);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
     
-    .filter-section {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    
+    span {
+      color: #fff;
+      font-size: 32px;
+      font-weight: 600;
+    }
+  }
+}
+
+.card-main {
+  flex: 1;
+  min-width: 0;
+  
+  .card-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    
+    .company-name {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: #1a1a2e;
+    }
+    
+    .verified-badge {
+      padding: 4px 10px;
+      background: #f0f9eb;
+      color: #67c23a;
+      font-size: 12px;
+      border-radius: 12px;
+    }
+  }
+  
+  .company-tags {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    
+    .tag {
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 12px;
       
-      .filter-item {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        
-        label {
-          font-size: 14px;
-          color: #606266;
-          white-space: nowrap;
-          min-width: 80px;
-        }
+      &.industry {
+        background: #ecf5ff;
+        color: #409eff;
+      }
+      
+      &.scale {
+        background: #f4f4f5;
+        color: #909399;
+      }
+      
+      &.city {
+        background: #fdf6ec;
+        color: #e6a23c;
       }
     }
   }
   
-  .companies-list {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
+  .company-intro {
+    margin: 0 0 12px 0;
+    font-size: 14px;
+    color: #606266;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  
+  .company-welfare {
+    font-size: 13px;
     
-    .company-item {
-      background: white;
-      padding: 24px;
-      border-radius: 12px;
+    .welfare-label {
+      color: #67c23a;
+      margin-right: 8px;
+    }
+    
+    .welfare-text {
+      color: #909399;
+    }
+  }
+}
+
+.card-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 100px;
+  
+  .job-count {
+    text-align: center;
+    
+    .count-num {
+      display: block;
+      font-size: 28px;
+      font-weight: 700;
+      color: #67c23a;
+    }
+    
+    .count-label {
+      font-size: 12px;
+      color: #909399;
+    }
+  }
+  
+  .view-jobs-btn {
+    padding: 10px 20px;
+    background: linear-gradient(135deg, #67c23a, #4a9c2d);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    
+    &:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(103, 194, 58, 0.4);
+    }
+  }
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 20px;
+  background: #fff;
+  border-radius: 12px;
+  
+  .page-btn {
+    padding: 8px 16px;
+    border: 1px solid #dcdfe6;
+    background: #fff;
+    color: #606266;
+    font-size: 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    
+    &:hover:not(:disabled) {
+      border-color: #67c23a;
+      color: #67c23a;
+    }
+    
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+  
+  .page-numbers {
+    display: flex;
+    gap: 8px;
+    
+    .page-num {
+      width: 36px;
+      height: 36px;
+      border: 1px solid #dcdfe6;
+      background: #fff;
+      color: #606266;
+      font-size: 14px;
+      border-radius: 6px;
       cursor: pointer;
-      transition: all 0.3s;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      transition: all 0.2s;
       
       &:hover {
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-        transform: translateY(-2px);
+        border-color: #67c23a;
+        color: #67c23a;
       }
       
-      .company-header {
-        display: flex;
-        gap: 20px;
-        margin-bottom: 16px;
-        
-        .company-logo {
-          flex-shrink: 0;
-        }
-        
-        .company-basic {
-          flex: 1;
-          
-          .company-name {
-            font-size: 20px;
-            font-weight: 600;
-            color: #303133;
-            margin: 0 0 12px 0;
-          }
-          
-          .company-tags {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 8px;
-          }
-          
-          .company-location {
-            font-size: 14px;
-            color: #909399;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-          }
-        }
-        
-        .company-action {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          gap: 12px;
-          
-          .job-count {
-            font-size: 14px;
-            color: #606266;
-            
-            span {
-              color: #409eff;
-              font-size: 20px;
-              font-weight: bold;
-              margin: 0 4px;
-            }
-          }
-        }
-      }
-      
-      .company-intro {
-        font-size: 14px;
-        color: #606266;
-        line-height: 1.6;
-        margin-bottom: 16px;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      
-      .hot-jobs {
-        padding-top: 16px;
-        border-top: 1px solid #ebeef5;
-        
-        .hot-jobs-title {
-          font-size: 14px;
-          color: #909399;
-          margin-bottom: 12px;
-        }
-        
-        .hot-jobs-list {
-          display: flex;
-          gap: 24px;
-          
-          .hot-job-item {
-            flex: 1;
-            padding: 12px;
-            background: #f5f7fa;
-            border-radius: 8px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            transition: all 0.3s;
-            
-            &:hover {
-              background: #ecf5ff;
-            }
-            
-            .job-name {
-              font-size: 14px;
-              color: #303133;
-            }
-            
-            .job-salary {
-              font-size: 14px;
-              color: #f56c6c;
-              font-weight: 600;
-            }
-          }
-        }
+      &.active {
+        background: linear-gradient(135deg, #67c23a, #4a9c2d);
+        border-color: transparent;
+        color: #fff;
       }
     }
   }
+}
+
+@media (max-width: 768px) {
+  .company-card {
+    flex-direction: column;
+  }
   
-  .pagination {
-    margin-top: 24px;
-    display: flex;
-    justify-content: center;
+  .card-right {
+    flex-direction: row;
+    justify-content: space-between;
+    width: 100%;
+    padding-top: 16px;
+    border-top: 1px solid #f0f0f0;
   }
 }
 </style>

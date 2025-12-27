@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
 import SeekerLayout from '@/layouts/SeekerLayout.vue'
+import CompanyLayout from '@/layouts/CompanyLayout.vue'
 import { ElMessage } from 'element-plus'
 
 /**
@@ -212,6 +213,18 @@ const router = createRouter({
           name: 'SeekerApplications',
           component: () => import('@/views/seeker/applications/MyApplications.vue'),
           meta: { title: '我的投递', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'chat',
+          name: 'SeekerChat',
+          component: () => import('@/views/seeker/chat/ChatPage.vue'),
+          meta: { title: '消息', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'chat/:sessionId',
+          name: 'SeekerChatSession',
+          component: () => import('@/views/seeker/chat/ChatPage.vue'),
+          meta: { title: '消息', allowedRoles: [UserType.SEEKER] }
         }
       ]
     },
@@ -219,7 +232,7 @@ const router = createRouter({
     // ========== 企业端页面 ==========
     {
       path: '/company',
-      component: MainLayout,
+      component: CompanyLayout,
       redirect: '/company/positions',
       meta: { requiresAuth: true, allowedRoles: [UserType.COMPANY] },
       children: [
@@ -240,6 +253,18 @@ const router = createRouter({
           name: 'CompanyProfile',
           component: () => import('@/views/company/profile/CompanyProfile.vue'),
           meta: { title: '企业信息', allowedRoles: [UserType.COMPANY] }
+        },
+        {
+          path: 'chat',
+          name: 'CompanyChat',
+          component: () => import('@/views/company/chat/ChatPage.vue'),
+          meta: { title: '消息', allowedRoles: [UserType.COMPANY] }
+        },
+        {
+          path: 'chat/:sessionId',
+          name: 'CompanyChatSession',
+          component: () => import('@/views/company/chat/ChatPage.vue'),
+          meta: { title: '消息', allowedRoles: [UserType.COMPANY] }
         }
       ]
     },

@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -165,6 +166,73 @@ public class ChatSeekerController {
         
         List<ChatMessageDTO> unreadMessages = messageService.getUnreadMessages(userId);
         return Result.success(unreadMessages.size());
+    }
+
+    /**
+     * 发送消息
+     */
+    @ApiOperation("发送消息")
+    @PostMapping("/sessions/{sessionId}/messages")
+    public Result<ChatMessageDTO> sendMessage(
+            @PathVariable Long sessionId,
+            @RequestBody Map<String, Object> body) {
+        
+        Long userId = SecurityUtils.getCurrentUserId();
+        
+        // 验证会话权限
+        ChatSession session = sessionService.getById(sessionId);
+        if (session == null) {
+            return Result.failure("会话不存在");
+        }
+        if (!session.getUserIdA().equals(userId) && !session.getUserIdB().equals(userId)) {
+            return Result.failure("无权限访问该会话");
+        }
+        
+        // 获取消息内容
+        String content = (String) body.get("content");
+        if (content == null || content.trim().isEmpty()) {
+            return Result.failure("消息内容不能为空");
+        }
+        
+        Integer msgType = body.get("msgType") != null ? (Integer) body.get("msgType") : 1;
+        String fileUrl = (String) body.get("fileUrl");
+        
+        // 确定接收者
+        Long receiverId = session.getUserIdA().equals(userId) 
+                ? session.getUserIdB() 
+                : session.getUserIdA();
+        
+        // 发送消息
+        ChatMessageDTO message = messageService.sendMessage(
+                sessionId, userId, receiverId, content.trim(), msgType, fileUrl);
+        
+        return Result.success(message);
+    }
+
+    /**
+     * 轮询获取新消息
+     */
+    @ApiOperation("轮询获取新消息")
+    @GetMapping("/sessions/{sessionId}/new")
+    public Result<List<ChatMessageDTO>> getNewMessages(
+            @PathVariable Long sessionId,
+            @RequestParam(required = false, defaultValue = "0") Long lastMessageId) {
+        
+        Long userId = SecurityUtils.getCurrentUserId();
+        
+        // 验证会话权限
+        ChatSession session = sessionService.getById(sessionId);
+        if (session == null) {
+            return Result.failure("会话不存在");
+        }
+        if (!session.getUserIdA().equals(userId) && !session.getUserIdB().equals(userId)) {
+            return Result.failure("无权限访问该会话");
+        }
+        
+        // 获取新消息
+        List<ChatMessageDTO> newMessages = messageService.getNewMessages(sessionId, lastMessageId);
+        
+        return Result.success(newMessages);
     }
 
     /**

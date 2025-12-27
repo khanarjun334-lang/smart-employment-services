@@ -34,4 +34,9 @@ public interface ChatMessageService extends IService<ChatMessage> {
      * 获取会话消息历史
      */
     IPage<ChatMessageDTO> getMessageHistory(Long sessionId, Long userId, Integer page, Integer size);
+
+    /**
+     * 获取新消息（用于轮询）
+     */
+    List<ChatMessageDTO> getNewMessages(Long sessionId, Long lastMessageId);
 }

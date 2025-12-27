@@ -163,7 +163,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import axios from 'axios'
+import request from '@/utils/request'
 
 const formRef = ref()
 const companyInfo = reactive({
@@ -190,13 +190,13 @@ const rules = {
 // 加载企业信息
 const loadCompanyInfo = async () => {
   try {
-    const response = await axios.get('http://localhost:8080/api/company/profile')
+    const res = await request.get('/company/profile')
     
-    if (response.data.code === 200 && response.data.data) {
-      Object.assign(companyInfo, response.data.data)
+    if (res.code === 200 && res.data) {
+      Object.assign(companyInfo, res.data)
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '加载失败')
+    console.error('加载失败', error)
   }
 }
 
@@ -205,14 +205,14 @@ const handleSave = async () => {
   await formRef.value.validate()
   
   try {
-    const response = await axios.post('http://localhost:8080/api/company/profile', companyInfo)
+    const res = await request.post('/company/profile', companyInfo)
     
-    if (response.data.code === 200) {
+    if (res.code === 200) {
       ElMessage.success('保存成功')
       loadCompanyInfo()
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '保存失败')
+    ElMessage.error('保存失败')
   }
 }
 
@@ -221,14 +221,14 @@ const handleSubmitVerify = async () => {
   await formRef.value.validate()
   
   try {
-    const response = await axios.post('http://localhost:8080/api/company/profile/verify')
+    const res = await request.post('/company/profile/verify')
     
-    if (response.data.code === 200) {
+    if (res.code === 200) {
       ElMessage.success('认证提交成功,等待审核')
       loadCompanyInfo()
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '提交失败')
+    ElMessage.error('提交失败')
   }
 }
 

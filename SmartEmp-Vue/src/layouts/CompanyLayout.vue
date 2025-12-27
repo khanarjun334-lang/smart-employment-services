@@ -1,0 +1,350 @@
+<template>
+  <div class="company-layout">
+    <!-- 顶部导航栏 -->
+    <header class="header">
+      <div class="header-container">
+        <div class="logo" @click="router.push('/company/positions')">
+          <h1>智慧就业平台</h1>
+          <span class="logo-subtitle">企业招聘</span>
+        </div>
+        
+        <!-- 导航菜单 -->
+        <nav class="nav-menu">
+          <router-link to="/company/positions" class="nav-item">职位管理</router-link>
+          <router-link to="/company/applications" class="nav-item">收到的简历</router-link>
+          <router-link to="/company/chat" class="nav-item message-nav">
+            <span class="nav-text">消息</span>
+            <span v-if="unreadCount > 0" class="unread-badge">
+              {{ unreadCount > 99 ? '99+' : unreadCount }}
+            </span>
+          </router-link>
+        </nav>
+        
+        <!-- 右侧用户信息 -->
+        <div class="header-right">
+          <el-dropdown @command="handleCommand" trigger="click">
+            <div class="user-info">
+              <el-avatar :size="32" class="user-avatar">
+                {{ userStore.username.charAt(0).toUpperCase() }}
+              </el-avatar>
+              <span class="username">{{ userStore.username }}</span>
+              <el-icon><ArrowDown /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">
+                  <el-icon><OfficeBuilding /></el-icon>
+                  企业信息
+                </el-dropdown-item>
+                <el-dropdown-item divided command="logout">
+                  <el-icon><SwitchButton /></el-icon>
+                  退出登录
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </div>
+    </header>
+    
+    <!-- 主内容区 -->
+    <main class="main-content">
+      <router-view />
+    </main>
+    
+    <!-- 页脚 -->
+    <footer class="footer">
+      <div class="footer-container">
+        <div class="footer-content">
+          <div class="footer-section">
+            <h3>关于我们</h3>
+            <p>智慧就业服务平台致力于为求职者和企业搭建高效的招聘桥梁</p>
+          </div>
+          <div class="footer-section">
+            <h3>联系方式</h3>
+            <p>电话: 400-123-4567</p>
+            <p>邮箱: service@smartemp.com</p>
+          </div>
+          <div class="footer-section">
+            <h3>帮助中心</h3>
+            <p><a href="#">使用指南</a></p>
+            <p><a href="#">常见问题</a></p>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <p>&copy; 2025 智慧就业服务平台 版权所有</p>
+        </div>
+      </div>
+    </footer>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowDown, OfficeBuilding, SwitchButton } from '@element-plus/icons-vue'
+import { useUserStore } from '@/stores/user'
+import { companyChatApi } from '@/api/chat'
+
+const router = useRouter()
+const userStore = useUserStore()
+const unreadCount = ref(0)
+let unreadTimer: number | null = null
+
+onMounted(() => {
+  userStore.initFromStorage()
+  loadUnreadCount()
+  unreadTimer = window.setInterval(loadUnreadCount, 30000)
+})
+
+onUnmounted(() => {
+  if (unreadTimer) {
+    clearInterval(unreadTimer)
+  }
+})
+
+const loadUnreadCount = async () => {
+  try {
+    const res = await companyChatApi.getUnreadCount()
+    if (res.code === 200) {
+      unreadCount.value = res.data || 0
+    }
+  } catch (e) {
+    console.error('获取未读数失败', e)
+  }
+}
+
+const handleCommand = (command: string) => {
+  switch (command) {
+    case 'profile':
+      router.push('/company/profile')
+      break
+    case 'logout':
+      handleLogout()
+      break
+  }
+}
+
+const handleLogout = () => {
+  ElMessageBox.confirm(
+    '确定要退出登录吗？',
+    '退出确认',
+    {
+      confirmButtonText: '确定退出',
+      cancelButtonText: '取消',
+      type: 'warning',
+      showClose: false
+    }
+  ).then(() => {
+    userStore.logout()
+    ElMessage.success('已安全退出')
+    router.push('/login')
+  }).catch(() => {})
+}
+</script>
+
+
+<style scoped lang="scss">
+.company-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f5f7fa;
+}
+
+.header {
+  background-color: #1a1a2e;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  
+  .header-container {
+    width: 100%;
+    padding: 0 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+  }
+  
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    cursor: pointer;
+    transition: opacity 0.3s;
+    
+    &:hover {
+      opacity: 0.9;
+    }
+    
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      color: #67c23a;
+      font-weight: bold;
+    }
+    
+    .logo-subtitle {
+      font-size: 12px;
+      color: #95a5a6;
+    }
+  }
+  
+  .nav-menu {
+    display: flex;
+    gap: 8px;
+    
+    .nav-item {
+      padding: 8px 20px;
+      color: #B8C5D6;
+      text-decoration: none;
+      border-radius: 4px;
+      transition: all 0.3s;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      
+      &:hover {
+        background-color: rgba(103, 194, 58, 0.1);
+        color: #67c23a;
+      }
+      
+      &.router-link-active {
+        background-color: #67c23a;
+        color: white;
+        
+        .unread-badge {
+          background: #fff;
+          color: #67c23a;
+        }
+      }
+      
+      .unread-badge {
+        background: #67c23a;
+        color: #fff;
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 10px;
+        min-width: 18px;
+        text-align: center;
+      }
+    }
+  }
+  
+  .header-right {
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      color: #B8C5D6;
+      
+      &:hover {
+        background-color: rgba(103, 194, 58, 0.1);
+        color: #67c23a;
+      }
+      
+      .user-avatar {
+        background-color: #67c23a;
+        color: #fff;
+        font-weight: 600;
+      }
+      
+      .username {
+        font-size: 14px;
+      }
+    }
+  }
+}
+
+.main-content {
+  flex: 1;
+  max-width: 1400px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 20px;
+}
+
+.footer {
+  background-color: #1a1a2e;
+  color: #B8C5D6;
+  margin-top: 60px;
+  
+  .footer-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 20px 20px;
+  }
+  
+  .footer-content {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 40px;
+    margin-bottom: 30px;
+    
+    .footer-section {
+      h3 {
+        font-size: 16px;
+        margin-bottom: 16px;
+        color: #67c23a;
+      }
+      
+      p {
+        margin: 8px 0;
+        font-size: 14px;
+        color: #95a5a6;
+        line-height: 1.6;
+      }
+      
+      a {
+        color: #95a5a6;
+        text-decoration: none;
+        transition: color 0.3s;
+        
+        &:hover {
+          color: #67c23a;
+        }
+      }
+    }
+  }
+  
+  .footer-bottom {
+    border-top: 1px solid #2C3E50;
+    padding-top: 20px;
+    text-align: center;
+    
+    p {
+      margin: 0;
+      font-size: 14px;
+      color: #7f8c8d;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .header-container {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 12px 20px;
+  }
+  
+  .nav-menu {
+    order: 3;
+    width: 100%;
+    margin-top: 12px;
+    justify-content: space-around;
+  }
+  
+  .footer-content {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
+</style>

@@ -143,6 +143,22 @@ public class ChatMessageServiceImpl extends ServiceImpl<ChatMessageMapper, ChatM
     }
 
     /**
+     * 获取新消息（用于轮询）
+     */
+    @Override
+    public List<ChatMessageDTO> getNewMessages(Long sessionId, Long lastMessageId) {
+        LambdaQueryWrapper<ChatMessage> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ChatMessage::getSessionId, sessionId)
+                .gt(ChatMessage::getId, lastMessageId)
+                .orderByAsc(ChatMessage::getCreateTime);
+        
+        List<ChatMessage> messages = this.list(wrapper);
+        return messages.stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+
+    /**
      * 更新会话未读数
      */
     private void updateSessionUnreadCount(Long sessionId, Long userId) {

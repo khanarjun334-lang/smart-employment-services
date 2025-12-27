@@ -203,7 +203,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import axios from 'axios'
+import request from '@/utils/request'
 
 const positionList = ref<any[]>([])
 const statusFilter = ref<number | undefined>(undefined)
@@ -239,7 +239,7 @@ const rules = {
 // 加载职位列表
 const handleSearch = async () => {
   try {
-    const response = await axios.get('http://localhost:8080/api/company/positions', {
+    const res = await request.get('/company/positions', {
       params: {
         page: page.value,
         size: size.value,
@@ -247,12 +247,12 @@ const handleSearch = async () => {
       }
     })
     
-    if (response.data.code === 200) {
-      positionList.value = response.data.data.records
-      total.value = response.data.data.total
+    if (res.code === 200) {
+      positionList.value = res.data.records
+      total.value = res.data.total
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '加载失败')
+    console.error('加载失败', error)
   }
 }
 
@@ -268,14 +268,14 @@ const handleEdit = async (position: any) => {
   isEdit.value = true
   
   try {
-    const response = await axios.get(`http://localhost:8080/api/company/positions/${position.id}`)
+    const res = await request.get(`/company/positions/${position.id}`)
     
-    if (response.data.code === 200) {
-      Object.assign(form, response.data.data)
+    if (res.code === 200) {
+      Object.assign(form, res.data)
       dialogVisible.value = true
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '加载失败')
+    ElMessage.error('加载失败')
   }
 }
 
@@ -284,38 +284,38 @@ const handleSubmit = async () => {
   await formRef.value.validate()
   
   try {
-    let response
+    let res
     if (isEdit.value) {
-      response = await axios.put(`http://localhost:8080/api/company/positions/${form.id}`, form)
+      res = await request.put(`/company/positions/${form.id}`, form)
     } else {
-      response = await axios.post('http://localhost:8080/api/company/positions', form)
+      res = await request.post('/company/positions', form)
     }
     
-    if (response.data.code === 200) {
+    if (res.code === 200) {
       ElMessage.success(isEdit.value ? '更新成功' : '发布成功,等待审核')
       dialogVisible.value = false
       handleSearch()
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '操作失败')
+    ElMessage.error('操作失败')
   }
 }
 
 // 更改状态
 const handleChangeStatus = async (id: number, status: number) => {
   try {
-    const response = await axios.put(
-      `http://localhost:8080/api/company/positions/${id}/status`,
+    const res = await request.put(
+      `/company/positions/${id}/status`,
       null,
       { params: { status } }
     )
     
-    if (response.data.code === 200) {
-      ElMessage.success(response.data.message)
+    if (res.code === 200) {
+      ElMessage.success(res.message || '操作成功')
       handleSearch()
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '操作失败')
+    ElMessage.error('操作失败')
   }
 }
 
@@ -327,14 +327,14 @@ const handleDelete = (id: number) => {
     type: 'warning'
   }).then(async () => {
     try {
-      const response = await axios.delete(`http://localhost:8080/api/company/positions/${id}`)
+      const res = await request.delete(`/company/positions/${id}`)
       
-      if (response.data.code === 200) {
+      if (res.code === 200) {
         ElMessage.success('删除成功')
         handleSearch()
       }
     } catch (error: any) {
-      ElMessage.error(error.response?.data?.message || '删除失败')
+      ElMessage.error('删除失败')
     }
   })
 }
