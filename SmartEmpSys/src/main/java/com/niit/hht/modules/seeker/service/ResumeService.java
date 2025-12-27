@@ -5,7 +5,16 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.niit.hht.modules.seeker.dto.ResumeDTO;
 import com.niit.hht.modules.seeker.entity.Resume;
 
+import java.util.List;
+
 public interface ResumeService extends IService<Resume> {
+    
+    /**
+     * 批量更新简历状态
+     * @param ids 简历ID列表
+     * @param status 状态值 (0:隐藏 1:公开)
+     */
+    void batchUpdateStatus(List<Long> ids, Integer status);
     
     /**
      * 创建简历

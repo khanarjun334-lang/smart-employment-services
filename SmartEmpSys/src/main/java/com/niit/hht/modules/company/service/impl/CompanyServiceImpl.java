@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class CompanyServiceImpl extends ServiceImpl<CompanyMapper, Company> implements CompanyService {
@@ -129,5 +130,21 @@ public class CompanyServiceImpl extends ServiceImpl<CompanyMapper, Company> impl
         return this.lambdaQuery()
                 .eq(Company::getUserId, userId)
                 .one();
+    }
+    
+    /**
+     * 批量修改企业状态
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchUpdateStatus(List<Long> ids, Integer status) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        this.lambdaUpdate()
+                .in(Company::getId, ids)
+                .set(Company::getStatus, status)
+                .set(Company::getUpdateTime, LocalDateTime.now())
+                .update();
     }
 }

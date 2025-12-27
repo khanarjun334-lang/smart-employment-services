@@ -2,8 +2,14 @@ import request from '@/utils/request'
 import type { Result, PageResult, PageQuery } from '@/types/common'
 import type { JobSeeker, Resume } from '@/types/business'
 
+// 求职者查询参数类型
+export interface SeekerQuery extends PageQuery {
+  realName?: string
+  jobStatus?: number
+}
+
 // 求职者
-export function getSeekerPage(params: PageQuery & { realName?: string }) {
+export function getSeekerPage(params: SeekerQuery) {
   return request<Result<PageResult<JobSeeker>>>({
     url: '/admin/job-seekers',
     method: 'get',
@@ -31,6 +37,57 @@ export function deleteSeeker(id: number) {
   return request<Result<void>>({
     url: `/admin/job-seekers/${id}`,
     method: 'delete'
+  })
+}
+
+// 批量删除求职者
+export function batchDeleteSeekers(ids: number[]) {
+  return request<Result<void>>({
+    url: '/admin/job-seekers/batch',
+    method: 'delete',
+    data: ids
+  })
+}
+
+// 批量修改求职者状态
+export function batchUpdateSeekerStatus(ids: number[], jobStatus: number) {
+  return request<Result<void>>({
+    url: '/admin/job-seekers/batch/status',
+    method: 'put',
+    data: { ids, jobStatus }
+  })
+}
+
+// 导出求职者数据
+export function exportSeekers(params: SeekerQuery & { ids?: string }) {
+  return request({
+    url: '/admin/job-seekers/export',
+    method: 'get',
+    params,
+    responseType: 'blob'
+  })
+}
+
+// 导入求职者数据
+export function importSeekers(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request<Result<{ successCount: number; failCount: number; errors: string[] }>>({
+    url: '/admin/job-seekers/import',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
+// 下载导入模板
+export function downloadSeekerTemplate() {
+  return request({
+    url: '/admin/job-seekers/template',
+    method: 'get',
+    responseType: 'blob'
   })
 }
 
@@ -63,5 +120,56 @@ export function deleteResume(id: number) {
   return request<Result<void>>({
     url: `/admin/resumes/${id}`,
     method: 'delete'
+  })
+}
+
+// 批量删除简历
+export function batchDeleteResumes(ids: number[]) {
+  return request<Result<void>>({
+    url: '/admin/resumes/batch',
+    method: 'delete',
+    data: ids
+  })
+}
+
+// 批量修改简历状态
+export function batchUpdateResumeStatus(ids: number[], status: number) {
+  return request<Result<void>>({
+    url: '/admin/resumes/batch/status',
+    method: 'put',
+    data: { ids, status }
+  })
+}
+
+// 导出简历数据
+export function exportResumes(params?: { resumeName?: string; userId?: number; status?: number; ids?: string }) {
+  return request({
+    url: '/admin/resumes/export',
+    method: 'get',
+    params,
+    responseType: 'blob'
+  })
+}
+
+// 导入简历数据
+export function importResumes(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request<Result<{ successCount: number; failCount: number; errors: string[] }>>({
+    url: '/admin/resumes/import',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
+// 下载简历导入模板
+export function downloadResumeTemplate() {
+  return request({
+    url: '/admin/resumes/template',
+    method: 'get',
+    responseType: 'blob'
   })
 }

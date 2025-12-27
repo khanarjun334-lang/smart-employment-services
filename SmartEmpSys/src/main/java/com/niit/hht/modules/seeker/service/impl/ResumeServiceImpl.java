@@ -288,6 +288,21 @@ public class ResumeServiceImpl extends ServiceImpl<ResumeMapper, Resume> impleme
     }
 
     /**
+     * 批量更新简历状态
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchUpdateStatus(List<Long> ids, Integer status) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        this.lambdaUpdate()
+                .in(Resume::getId, ids)
+                .set(Resume::getStatus, status)
+                .update();
+    }
+
+    /**
      * 转换为简单DTO（不包含附属信息）
      */
     private ResumeDTO convertToSimpleDTO(Resume resume) {

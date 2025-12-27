@@ -35,6 +35,24 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
     private final JobCollectionMapper jobCollectionMapper;
 
     /**
+     * 批量修改职位状态
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchUpdateStatus(List<Long> ids, Integer status) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (Long id : ids) {
+            JobPosition position = this.getById(id);
+            if (position != null) {
+                position.setStatus(status);
+                this.updateById(position);
+            }
+        }
+    }
+
+    /**
      * 发布职位
      */
     @Override

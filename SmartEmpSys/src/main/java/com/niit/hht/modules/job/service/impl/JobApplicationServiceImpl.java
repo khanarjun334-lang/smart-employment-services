@@ -273,4 +273,19 @@ public class JobApplicationServiceImpl extends ServiceImpl<JobApplicationMapper,
         
         return convertToDTO(application);
     }
+    
+    /**
+     * 批量修改投递状态
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchUpdateStatus(List<Long> ids, Integer status) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        this.lambdaUpdate()
+                .in(JobApplication::getId, ids)
+                .set(JobApplication::getStatus, status)
+                .update();
+    }
 }

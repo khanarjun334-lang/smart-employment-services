@@ -47,6 +47,7 @@ export interface Company {
   industry?: string
   companySize?: string
   address?: string
+  city?: string
   website?: string
   description?: string
   contactPerson?: string

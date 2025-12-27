@@ -6,7 +6,14 @@ import com.niit.hht.modules.job.dto.JobPositionDTO;
 import com.niit.hht.modules.job.dto.JobSearchDTO;
 import com.niit.hht.modules.job.entity.JobPosition;
 
+import java.util.List;
+
 public interface JobPositionService extends IService<JobPosition> {
+    
+    /**
+     * 批量修改职位状态
+     */
+    void batchUpdateStatus(List<Long> ids, Integer status);
     
     /**
      * 发布职位

@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.niit.hht.modules.job.dto.JobApplicationDTO;
 import com.niit.hht.modules.job.entity.JobApplication;
 
+import java.util.List;
+
 public interface JobApplicationService extends IService<JobApplication> {
     
     /**
@@ -36,4 +38,9 @@ public interface JobApplicationService extends IService<JobApplication> {
      * 获取投递详情
      */
     JobApplicationDTO getApplicationDetail(Long id, Long userId);
+    
+    /**
+     * 批量修改投递状态
+     */
+    void batchUpdateStatus(List<Long> ids, Integer status);
 }

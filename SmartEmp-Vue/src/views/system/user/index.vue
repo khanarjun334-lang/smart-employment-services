@@ -48,8 +48,8 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-button type="warning" :icon="Download" @click="handleExport">导出</el-button>
-          <el-button type="info" :icon="Upload" @click="showImportDialog">导入</el-button>
+          <el-button type="warning" :icon="Upload" @click="handleExport">导出</el-button>
+          <el-button type="info" :icon="Download" @click="showImportDialog">导入</el-button>
           <el-button type="success" :icon="Plus" @click="handleAdd">新增用户</el-button>
         </div>
       </div>
@@ -59,13 +59,13 @@
     <el-card class="table-card">
 
       <!-- 表格 -->
-      <el-table :data="tableData" border stripe v-loading="loading" @selection-change="handleSelectionChange">
+      <el-table :data="tableData" border stripe v-loading="loading" @selection-change="handleSelectionChange" style="width: 100%">
         <el-table-column type="selection" width="50" />
         <el-table-column prop="id" label="ID" width="80" sortable />
-        <el-table-column prop="username" label="用户名" width="150" />
-        <el-table-column prop="email" label="邮箱" width="200" show-overflow-tooltip />
-        <el-table-column prop="phone" label="手机号" width="150" />
-        <el-table-column prop="userType" label="用户类型" width="120">
+        <el-table-column prop="username" label="用户名" min-width="150" />
+        <el-table-column prop="email" label="邮箱" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="phone" label="手机号" min-width="150" />
+        <el-table-column prop="userType" label="用户类型" min-width="120">
           <template #default="{ row }">
             <el-tag :type="getUserTypeTag(row.userType)">{{ getUserTypeText(row.userType) }}</el-tag>
           </template>
@@ -75,7 +75,7 @@
             <el-switch v-model="row.status" :active-value="1" :inactive-value="0" @change="handleStatusChange(row)" />
           </template>
         </el-table-column>
-        <el-table-column prop="createTime" label="创建时间" width="180" sortable />
+        <el-table-column prop="createTime" label="创建时间" min-width="180" sortable />
         <el-table-column label="操作" fixed="right" width="160">
           <template #default="{ row }">
             <el-button type="primary" size="small" link :icon="Edit" @click="handleEdit(row)">编辑</el-button>
@@ -260,9 +260,9 @@ const loadData = async () => {
   loading.value = true
   try {
     const res = await getUserPage(searchForm)
-    if (res.data?.code === 200 && res.data?.data) {
-      tableData.value = res.data.data.records
-      total.value = res.data.data.total
+    if (res.code === 200 && res.data) {
+      tableData.value = res.data.records
+      total.value = res.data.total
     }
   } catch (error) {
     console.error('加载数据失败：', error)
@@ -317,7 +317,7 @@ const handleStatusChange = async (row: SysUser) => {
 const handleExport = async () => {
   try {
     const res = await exportUsers(searchForm)
-    const blob = new Blob([res.data as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const blob = new Blob([res as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url; link.download = `用户数据_${new Date().toISOString().slice(0, 10)}.xlsx`; link.click()
@@ -332,7 +332,7 @@ const handleExceed = () => { ElMessage.warning('只能上传一个文件') }
 const handleDownloadTemplate = async () => {
   try {
     const res = await downloadTemplate()
-    const blob = new Blob([res.data as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const blob = new Blob([res as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a'); link.href = url; link.download = '用户导入模板.xlsx'; link.click()
     window.URL.revokeObjectURL(url)
@@ -344,7 +344,7 @@ const handleImport = async () => {
   importLoading.value = true
   try {
     const res = await importUsers(importFile.value)
-    if (res.data?.code === 200 && res.data?.data) { importResult.value = res.data.data; if (res.data.data.successCount > 0) loadData() }
+    if (res.code === 200 && res.data) { importResult.value = res.data; if (res.data.successCount > 0) loadData() }
   } catch (e) { console.error(e); ElMessage.error('导入失败') } finally { importLoading.value = false }
 }
 

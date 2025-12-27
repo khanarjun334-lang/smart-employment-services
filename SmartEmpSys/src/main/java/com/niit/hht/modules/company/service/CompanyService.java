@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.niit.hht.modules.company.dto.CompanyDTO;
 import com.niit.hht.modules.company.entity.Company;
 
+import java.util.List;
+
 public interface CompanyService extends IService<Company> {
     
     /**
@@ -30,4 +32,11 @@ public interface CompanyService extends IService<Company> {
      * 根据用户ID获取企业信息
      */
     Company getByUserId(Long userId);
+    
+    /**
+     * 批量修改企业状态
+     * @param ids 企业ID列表
+     * @param status 状态值（0:未认证 1:已认证）
+     */
+    void batchUpdateStatus(List<Long> ids, Integer status);
 }

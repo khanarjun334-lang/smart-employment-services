@@ -49,6 +49,19 @@ public class Company {
 
     private LocalDateTime verifyTime;
 
+    /**
+     * 认证状态：0-未认证 1-已认证
+     */
+    private Integer status;
+
+    private String contactPerson;
+
+    private String contactPhone;
+
+    private String contactEmail;
+
+    private String companySize;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;
