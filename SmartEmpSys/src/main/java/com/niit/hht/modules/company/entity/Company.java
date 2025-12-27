@@ -50,7 +50,7 @@ public class Company {
     private LocalDateTime verifyTime;
 
     /**
-     * 认证状态：0-未认证 1-已认证
+     * 状态：0-未认证 1-已认证
      */
     private Integer status;
 

@@ -61,12 +61,13 @@ CREATE TABLE `job_seeker` (
 -- 企业信息表
 CREATE TABLE `company` (
     `id` BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '企业ID',
-    `user_id` BIGINT NOT NULL COMMENT '用户ID',
+    `user_id` BIGINT NOT NULL COMMENT '用户ID（企业账号）',
     `company_name` VARCHAR(200) NOT NULL COMMENT '企业名称',
     `company_logo` VARCHAR(500) COMMENT '企业Logo',
     `company_type` VARCHAR(50) COMMENT '企业类型:国企/私企/外企/合资',
     `industry` VARCHAR(100) COMMENT '所属行业',
-    `scale` VARCHAR(50) COMMENT '企业规模',
+    `scale` VARCHAR(50) COMMENT '企业规模（展示用）',
+    `company_size` VARCHAR(50) COMMENT '企业规模（管理后台用）',
     `registered_capital` VARCHAR(50) COMMENT '注册资本',
     `establish_date` DATE COMMENT '成立日期',
     `legal_person` VARCHAR(50) COMMENT '法人代表',
@@ -78,14 +79,21 @@ CREATE TABLE `company` (
     `welfare` VARCHAR(500) COMMENT '企业福利',
     `verify_status` TINYINT DEFAULT 0 COMMENT '认证状态:0-未认证,1-认证中,2-已认证,3-认证失败',
     `verify_time` DATETIME COMMENT '认证时间',
-    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
-    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `status` TINYINT DEFAULT 0 COMMENT '企业状态:0-未认证,1-已认证',
+    `contact_person` VARCHAR(50) COMMENT '联系人',
+    `contact_phone` VARCHAR(20) COMMENT '联系电话',
+    `contact_email` VARCHAR(100) COMMENT '联系邮箱',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP 
+        ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     UNIQUE INDEX `idx_user_id` (`user_id`),
     INDEX `idx_company_name` (`company_name`),
     INDEX `idx_industry` (`industry`),
     INDEX `idx_city` (`city`),
-    INDEX `idx_verify_status` (`verify_status`)
+    INDEX `idx_verify_status` (`verify_status`),
+    INDEX `idx_status` (`status`)
 ) COMMENT '企业信息表';
+
 
 -- 高校信息表
 CREATE TABLE `university` (
