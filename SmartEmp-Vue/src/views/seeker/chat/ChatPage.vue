@@ -56,12 +56,13 @@
             v-for="msg in messages"
             :key="msg.id"
             class="message-item"
-            :class="{ 'is-self': msg.senderId === currentUserId }"
+            :class="{ 'is-self': Number(msg.senderId) === currentUserId }"
           >
-            <div class="msg-avatar">
+            <div class="msg-avatar" :class="{ 'self-avatar': Number(msg.senderId) === currentUserId }">
               {{ msg.senderName?.charAt(0) }}
             </div>
             <div class="message-content">
+              <div class="sender-name">{{ Number(msg.senderId) === currentUserId ? '我' : msg.senderName }}</div>
               <div class="message-bubble">{{ msg.content }}</div>
               <div class="message-time">{{ formatMessageTime(msg.createTime) }}</div>
             </div>
@@ -117,10 +118,10 @@ const messageListRef = ref<HTMLElement | null>(null)
 let pollingTimer: number | null = null
 
 onMounted(() => {
-  const userStr = localStorage.getItem('user')
-  if (userStr) {
-    const user = JSON.parse(userStr)
-    currentUserId.value = user.id
+  const userId = localStorage.getItem('userId')
+  if (userId) {
+    currentUserId.value = Number(userId)
+    console.log('当前用户ID:', currentUserId.value)
   }
   loadSessions()
 })
@@ -481,48 +482,43 @@ const formatMessageTime = (time: string) => {
     .message-item {
       display: flex;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 24px;
       
-      &.is-self {
-        flex-direction: row-reverse;
-        
-        .msg-avatar {
-          background: linear-gradient(135deg, #409eff, #2d7fd3);
-        }
-        
-        .message-content {
-          align-items: flex-end;
-          
-          .message-bubble {
-            background: linear-gradient(135deg, #67c23a, #4a9c2d);
-            color: #fff;
-          }
-        }
-      }
-      
+      // 对方消息 - 左边
       .msg-avatar {
-        width: 36px;
-        height: 36px;
+        width: 40px;
+        height: 40px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #67c23a, #4a9c2d);
+        background: linear-gradient(135deg, #409eff, #2d7fd3);
         display: flex;
         align-items: center;
         justify-content: center;
         color: #fff;
-        font-size: 14px;
+        font-size: 16px;
         font-weight: 600;
         flex-shrink: 0;
+        
+        &.self-avatar {
+          background: linear-gradient(135deg, #67c23a, #4a9c2d);
+        }
       }
       
       .message-content {
         display: flex;
         flex-direction: column;
-        max-width: 60%;
+        max-width: 65%;
+        align-items: flex-start;
+        
+        .sender-name {
+          font-size: 12px;
+          color: #95a5a6;
+          margin-bottom: 6px;
+        }
         
         .message-bubble {
           padding: 12px 16px;
           background: #2c3e50;
-          border-radius: 12px;
+          border-radius: 4px 16px 16px 16px;
           font-size: 14px;
           line-height: 1.6;
           word-break: break-word;
@@ -533,6 +529,29 @@ const formatMessageTime = (time: string) => {
           font-size: 11px;
           color: #7f8c8d;
           margin-top: 6px;
+        }
+      }
+      
+      // 自己消息 - 右边
+      &.is-self {
+        flex-direction: row-reverse;
+        
+        .message-content {
+          align-items: flex-end;
+          
+          .sender-name {
+            color: #67c23a;
+          }
+          
+          .message-bubble {
+            background: linear-gradient(135deg, #67c23a, #4a9c2d);
+            color: #fff;
+            border-radius: 16px 4px 16px 16px;
+          }
+          
+          .message-time {
+            text-align: right;
+          }
         }
       }
     }
