@@ -18,5 +18,9 @@ public class ResumeSkill {
 
     private Integer proficiency;
 
+    private String level;  // 熟练程度文字
+
+    private String description;  // 技能描述
+
     private Integer sortOrder;
 }

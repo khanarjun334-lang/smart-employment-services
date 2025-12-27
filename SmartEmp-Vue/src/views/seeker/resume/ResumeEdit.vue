@@ -252,104 +252,78 @@
 
       <!-- 右侧预览区 - 独立滚动 -->
       <div class="preview-panel">
-        <div class="preview-scroll">
-          <div class="a4-pages">
-            <!-- 动态生成的A4页面 -->
-            <div v-for="(page, pageIndex) in pages" :key="pageIndex" class="a4-page">
-              <div class="page-number">{{ pageIndex + 1 }} / {{ pages.length }}</div>
-              
-              <!-- 第一页包含头部 -->
-              <template v-if="pageIndex === 0">
-                <div class="preview-header-section">
-                  <div class="header-avatar" v-if="!form.hideAvatar && form.avatar">
-                    <el-avatar :size="50" :src="getAvatarUrl(form.avatar)" />
+        <div class="preview-scroll" ref="previewScrollRef">
+          <!-- A4纸张容器 - 固定尺寸，缩放适配 -->
+          <div class="a4-paper-wrapper" :style="{ transform: `scale(${previewScale})` }">
+            <!-- 多页A4纸 -->
+            <div v-for="(page, pageIdx) in paginatedContent" :key="pageIdx" class="a4-paper">
+              <!-- 第一页显示头部 -->
+              <div v-if="pageIdx === 0" class="resume-header">
+                <div class="header-avatar" v-if="!form.hideAvatar && form.avatar">
+                  <img :src="getAvatarUrl(form.avatar)" alt="avatar" />
+                </div>
+                <div class="header-info">
+                  <div class="header-name">{{ form.realName || '姓名' }}</div>
+                  <div class="header-expect">
+                    <span v-if="form.expectedPosition">{{ form.expectedPosition }}</span>
+                    <span v-if="form.expectedCity">{{ form.expectedCity }}</span>
+                    <span v-if="form.expectedSalary">{{ form.expectedSalary }}</span>
                   </div>
-                  <div class="header-info">
-                    <div class="info-row-1">
-                      <span class="info-name">{{ form.realName || '姓名' }}</span>
-                      <span class="info-expect">
-                        <template v-if="form.expectedPosition">{{ form.expectedPosition }}</template>
-                        <template v-if="form.expectedCity"><template v-if="form.expectedPosition"> · </template>{{ form.expectedCity }}</template>
-                        <template v-if="form.expectedSalary"><template v-if="form.expectedPosition || form.expectedCity"> · </template>{{ form.expectedSalary }}</template>
-                      </span>
-                    </div>
-                    <div class="info-contact">
-                      <span v-if="form.phone"><el-icon><Phone /></el-icon>{{ form.phone }}</span>
-                      <span v-if="form.email"><el-icon><Message /></el-icon>{{ form.email }}</span>
-                    </div>
+                  <div class="header-contact">
+                    <span v-if="form.phone">📞 {{ form.phone }}</span>
+                    <span v-if="form.email">✉️ {{ form.email }}</span>
                   </div>
                 </div>
-              </template>
+              </div>
               
-              <!-- 页面内容块 -->
-              <template v-for="(block, blockIndex) in page.blocks" :key="blockIndex">
-                <!-- 自我评价 -->
-                <div v-if="block.type === 'summary'" class="preview-section">
-                  <div class="section-title-bar"><span class="section-icon">📝</span>自我评价</div>
-                  <p class="preview-text">{{ form.summary }}</p>
-                </div>
-                
-                <!-- 教育背景标题 -->
-                <div v-if="block.type === 'education-title'" class="preview-section section-title-only">
-                  <div class="section-title-bar"><span class="section-icon">🎓</span>教育背景</div>
-                </div>
-                <!-- 教育背景项 -->
-                <div v-if="block.type === 'education-item'" class="preview-section-item">
-                  <div class="preview-item">
-                    <div class="item-row">
-                      <span class="item-main">{{ block.data.schoolName || '学校' }}</span>
+              <!-- 页面内容 -->
+              <div class="page-body">
+                <template v-for="(block, blockIdx) in page.blocks" :key="blockIdx">
+                  <!-- 区块标题 -->
+                  <div v-if="block.type === 'section-title'" class="section-title">
+                    {{ block.icon }} {{ block.title }}
+                  </div>
+                  <!-- 自我评价 -->
+                  <p v-else-if="block.type === 'summary'" class="summary-text">{{ block.content }}</p>
+                  <!-- 教育经历 -->
+                  <div v-else-if="block.type === 'education'" class="resume-item">
+                    <div class="item-header">
+                      <span class="item-name">{{ block.data.schoolName || '学校' }}</span>
                       <span class="item-date">{{ formatDate(block.data.startDate) }} - {{ formatDate(block.data.endDate) }}</span>
                     </div>
                     <div class="item-sub">{{ block.data.major }}<span v-if="block.data.degree"> · {{ block.data.degree }}</span></div>
                   </div>
-                </div>
-                
-                <!-- 工作经历标题 -->
-                <div v-if="block.type === 'work-title'" class="preview-section section-title-only">
-                  <div class="section-title-bar"><span class="section-icon">💼</span>工作经历</div>
-                </div>
-                <!-- 工作经历项 -->
-                <div v-if="block.type === 'work-item'" class="preview-section-item">
-                  <div class="preview-item">
-                    <div class="item-row">
-                      <span class="item-main">{{ block.data.companyName || '公司' }}</span>
+                  <!-- 工作经历 -->
+                  <div v-else-if="block.type === 'work'" class="resume-item">
+                    <div class="item-header">
+                      <span class="item-name">{{ block.data.companyName || '公司' }}</span>
                       <span class="item-date">{{ formatDate(block.data.startDate) }} - {{ block.data.isCurrent ? '至今' : formatDate(block.data.endDate) }}</span>
                     </div>
                     <div class="item-sub">{{ block.data.position }}</div>
                     <p class="item-desc" v-if="block.data.description">{{ block.data.description }}</p>
                   </div>
-                </div>
-                
-                <!-- 项目经历标题 -->
-                <div v-if="block.type === 'project-title'" class="preview-section section-title-only">
-                  <div class="section-title-bar"><span class="section-icon">🚀</span>项目经历</div>
-                </div>
-                <!-- 项目经历项 -->
-                <div v-if="block.type === 'project-item'" class="preview-section-item">
-                  <div class="preview-item">
-                    <div class="item-row">
-                      <span class="item-main">{{ block.data.projectName || '项目' }}</span>
+                  <!-- 项目经历 -->
+                  <div v-else-if="block.type === 'project'" class="resume-item">
+                    <div class="item-header">
+                      <span class="item-name">{{ block.data.projectName || '项目' }}</span>
                       <span class="item-date">{{ formatDate(block.data.startDate) }} - {{ formatDate(block.data.endDate) }}</span>
                     </div>
                     <div class="item-sub">{{ block.data.role }}</div>
                     <p class="item-desc" v-if="block.data.description">{{ block.data.description }}</p>
                   </div>
-                </div>
-                
-                <!-- 技能特长 -->
-                <div v-if="block.type === 'skills'" class="preview-section">
-                  <div class="section-title-bar"><span class="section-icon">⭐</span>技能特长</div>
-                  <div class="skills-list">
-                    <div v-for="(skill, i) in form.skills" :key="i" class="skill-item">
-                      <div class="skill-header">
-                        <span class="skill-name">{{ skill.skillName }}</span>
-                        <span class="skill-level" v-if="skill.level">{{ skill.level }}</span>
-                      </div>
-                      <p class="skill-desc" v-if="skill.description">{{ skill.description }}</p>
-                    </div>
+                  <!-- 技能 -->
+                  <div v-else-if="block.type === 'skill'" class="skill-item">
+                    <span class="skill-name">{{ block.data.skillName }}</span>
+                    <span class="skill-level" v-if="block.data.level">{{ block.data.level }}</span>
+                    <p class="skill-desc" v-if="block.data.description">{{ block.data.description }}</p>
                   </div>
-                </div>
-              </template>
+                </template>
+              </div>
+              
+              <!-- 页码 -->
+              <div class="page-footer">
+                <span>{{ pageIdx + 1 }} / {{ paginatedContent.length }}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -359,7 +333,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed, watch } from 'vue'
+import { ref, reactive, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Download, ArrowUp, Plus, Delete, Camera, Message, Phone } from '@element-plus/icons-vue'
@@ -369,6 +343,30 @@ const router = useRouter()
 const route = useRoute()
 const isEdit = ref(false)
 const resumeId = ref<number | null>(null)
+
+// A4纸张尺寸（96dpi）
+const A4_WIDTH = 794
+const A4_HEIGHT = 1123
+
+// 预览缩放比例
+const previewScale = ref(0.5)
+const previewScrollRef = ref<HTMLElement | null>(null)
+
+// 计算缩放比例
+const calculateScale = () => {
+  if (!previewScrollRef.value) return
+  const containerWidth = previewScrollRef.value.clientWidth - 60
+  previewScale.value = Math.min(containerWidth / A4_WIDTH, 0.65)
+}
+
+onMounted(() => {
+  setTimeout(calculateScale, 100)
+  window.addEventListener('resize', calculateScale)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', calculateScale)
+})
 
 const sections = reactive({ personal: true, summary: true, education: true, work: true, projects: true, skills: true })
 
@@ -390,91 +388,137 @@ const form = reactive({
   skills: [] as any[]
 })
 
-// A4页面高度（像素），420宽度对应594高度
-const A4_PAGE_HEIGHT = 560 // 留一些边距
-const HEADER_HEIGHT = 70 // 头部高度
-const SECTION_TITLE_HEIGHT = 35 // 区块标题高度
-const SUMMARY_BASE_HEIGHT = 50 // 自我评价基础高度
-const ITEM_BASE_HEIGHT = 45 // 每项基础高度
-const ITEM_WITH_DESC_HEIGHT = 80 // 带描述的项高度
-const SKILLS_HEIGHT = 60 // 技能区块高度
-
-// 估算文本高度
-const estimateTextHeight = (text: string, baseHeight: number) => {
-  if (!text) return baseHeight
-  const lines = Math.ceil(text.length / 35) // 大约每行35个字符
-  return baseHeight + Math.max(0, lines - 2) * 14
+// 估算内容块高度（像素）- 基于实际CSS样式计算
+// A4纸 794x1123px，内容区域 padding: 16px 32px
+const estimateBlockHeight = (type: string, data?: any): number => {
+  // 每行约能容纳 70 个中文字符（730px宽度 / 14px字体 ≈ 52字符，但中文字符宽度约为英文1.5倍）
+  const CHARS_PER_LINE = 50
+  const LINE_HEIGHT = 24 // 14px * 1.7 行高
+  
+  switch (type) {
+    case 'section-title': 
+      // margin: 16px 0 12px + padding-bottom: 8px + font-size: 18px + border: 3px
+      return 55
+    case 'summary': {
+      const text = data?.content || form.summary || ''
+      const lines = Math.max(1, Math.ceil(text.length / CHARS_PER_LINE))
+      // font-size: 14px, line-height: 1.8
+      return lines * 25 + 8
+    }
+    case 'education':
+      // padding: 12px 0 + item-header + item-sub
+      return 65
+    case 'work': {
+      const desc = data?.description || ''
+      const descLines = desc ? Math.ceil(desc.length / CHARS_PER_LINE) : 0
+      // padding: 12px 0 + header + sub + desc
+      return 70 + descLines * 22
+    }
+    case 'project': {
+      const desc = data?.description || ''
+      const descLines = desc ? Math.ceil(desc.length / CHARS_PER_LINE) : 0
+      return 70 + descLines * 22
+    }
+    case 'skill': {
+      const desc = data?.description || ''
+      const descLines = desc ? Math.ceil(desc.length / CHARS_PER_LINE) : 0
+      // padding: 8px 0 + name + level + desc
+      return 40 + descLines * 21
+    }
+    default: return 30
+  }
 }
 
-// 计算分页
-const pages = computed(() => {
-  const result: { blocks: any[] }[] = []
-  let currentPage: any[] = []
-  let currentHeight = HEADER_HEIGHT // 第一页从头部开始
+// 分页计算
+const paginatedContent = computed(() => {
+  // A4纸高度 1123px
+  // 头部区域（第一页）: padding 24px * 2 + 内容约 80px = 128px
+  // 页面内容区域 padding: 16px 32px
+  // 页脚: 20px bottom + 12px font = 32px
+  // 第一页可用高度: 1123 - 128(头部) - 32(上padding) - 32(页脚) = 931px
+  // 后续页可用高度: 1123 - 32(上padding) - 32(页脚) = 1059px
   
-  const addBlock = (block: any, height: number) => {
-    if (currentHeight + height > A4_PAGE_HEIGHT && currentPage.length > 0) {
-      result.push({ blocks: currentPage })
-      currentPage = []
-      currentHeight = 0
-    }
-    currentPage.push(block)
-    currentHeight += height
-  }
+  const FIRST_PAGE_HEIGHT = 900  // 第一页可用内容高度（有头部）
+  const OTHER_PAGE_HEIGHT = 1040 // 其他页可用内容高度
+  
+  const blocks: any[] = []
   
   // 自我评价
   if (form.summary) {
-    const height = estimateTextHeight(form.summary, SUMMARY_BASE_HEIGHT)
-    addBlock({ type: 'summary' }, height)
+    blocks.push({ type: 'section-title', icon: '📝', title: '自我评价' })
+    blocks.push({ type: 'summary', content: form.summary })
   }
   
   // 教育背景
   if (form.educations.length > 0) {
-    addBlock({ type: 'education-title' }, SECTION_TITLE_HEIGHT)
-    form.educations.forEach((edu) => {
-      addBlock({ type: 'education-item', data: edu }, ITEM_BASE_HEIGHT)
-    })
+    blocks.push({ type: 'section-title', icon: '🎓', title: '教育背景' })
+    form.educations.forEach(edu => blocks.push({ type: 'education', data: edu }))
   }
   
   // 工作经历
   if (form.workExperiences.length > 0) {
-    addBlock({ type: 'work-title' }, SECTION_TITLE_HEIGHT)
-    form.workExperiences.forEach((work) => {
-      const height = work.description 
-        ? estimateTextHeight(work.description, ITEM_WITH_DESC_HEIGHT)
-        : ITEM_BASE_HEIGHT
-      addBlock({ type: 'work-item', data: work }, height)
-    })
+    blocks.push({ type: 'section-title', icon: '💼', title: '工作经历' })
+    form.workExperiences.forEach(work => blocks.push({ type: 'work', data: work }))
   }
   
   // 项目经历
   if (form.projects.length > 0) {
-    addBlock({ type: 'project-title' }, SECTION_TITLE_HEIGHT)
-    form.projects.forEach((proj) => {
-      const height = proj.description 
-        ? estimateTextHeight(proj.description, ITEM_WITH_DESC_HEIGHT)
-        : ITEM_BASE_HEIGHT
-      addBlock({ type: 'project-item', data: proj }, height)
-    })
+    blocks.push({ type: 'section-title', icon: '🚀', title: '项目经历' })
+    form.projects.forEach(proj => blocks.push({ type: 'project', data: proj }))
   }
   
   // 技能特长
   if (form.skills.length > 0) {
-    const skillsHeight = SKILLS_HEIGHT + Math.ceil(form.skills.length / 4) * 25
-    addBlock({ type: 'skills' }, skillsHeight)
+    blocks.push({ type: 'section-title', icon: '⭐', title: '技能特长' })
+    form.skills.forEach(skill => blocks.push({ type: 'skill', data: skill }))
+  }
+  
+  if (blocks.length === 0) {
+    return [{ blocks: [] }]
+  }
+  
+  // 分页逻辑
+  const pages: { blocks: any[] }[] = []
+  let currentBlocks: any[] = []
+  let currentHeight = 0
+  let pageIndex = 0
+  
+  for (let i = 0; i < blocks.length; i++) {
+    const block = blocks[i]
+    const blockHeight = estimateBlockHeight(block.type, block.data)
+    const maxHeight = pageIndex === 0 ? FIRST_PAGE_HEIGHT : OTHER_PAGE_HEIGHT
+    
+    // 检查是否需要换页
+    let needNewPage = false
+    
+    if (block.type === 'section-title' && i + 1 < blocks.length) {
+      // 标题要和下一个内容在同一页
+      const nextBlock = blocks[i + 1]
+      const nextHeight = estimateBlockHeight(nextBlock.type, nextBlock.data)
+      if (currentHeight + blockHeight + nextHeight > maxHeight && currentBlocks.length > 0) {
+        needNewPage = true
+      }
+    } else if (currentHeight + blockHeight > maxHeight && currentBlocks.length > 0) {
+      needNewPage = true
+    }
+    
+    if (needNewPage) {
+      pages.push({ blocks: currentBlocks })
+      currentBlocks = []
+      currentHeight = 0
+      pageIndex++
+    }
+    
+    currentBlocks.push(block)
+    currentHeight += blockHeight
   }
   
   // 添加最后一页
-  if (currentPage.length > 0) {
-    result.push({ blocks: currentPage })
+  if (currentBlocks.length > 0) {
+    pages.push({ blocks: currentBlocks })
   }
   
-  // 确保至少有一页
-  if (result.length === 0) {
-    result.push({ blocks: [] })
-  }
-  
-  return result
+  return pages
 })
 
 const toggleSection = (s: string) => { sections[s as keyof typeof sections] = !sections[s as keyof typeof sections] }
@@ -526,7 +570,14 @@ const formatDateForSave = (date: string) => {
 const goBack = () => { router.push('/seeker/resume') }
 
 const handleSave = async () => {
-  if (!form.resumeName) form.resumeName = '未命名简历'
+  // 如果没有简历名称，根据期望职位自动命名
+  if (!form.resumeName || form.resumeName === '未命名简历') {
+    if (form.expectedPosition) {
+      form.resumeName = `${form.expectedPosition}简历`
+    } else {
+      form.resumeName = '我的简历'
+    }
+  }
   
   // 构建保存数据，转换日期格式和布尔值
   const saveData = {
@@ -561,7 +612,208 @@ const handleSave = async () => {
   } catch (e: any) { ElMessage.error(e.message || '保存失败') }
 }
 
-const handleDownload = () => { ElMessage.info('下载功能开发中...') }
+const handleDownload = async () => {
+  ElMessage.info('正在生成PDF，请稍候...')
+  
+  try {
+    // 动态导入 html2pdf.js
+    const html2pdf = (await import('html2pdf.js')).default
+    
+    // 创建临时容器
+    const container = document.createElement('div')
+    container.innerHTML = generatePrintHTML()
+    container.style.position = 'absolute'
+    container.style.left = '-9999px'
+    container.style.top = '0'
+    document.body.appendChild(container)
+    
+    // 获取所有页面
+    const pages = container.querySelectorAll('.a4-page')
+    
+    // 配置选项
+    const opt = {
+      margin: 0,
+      filename: `${form.resumeName || '简历'}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { 
+        scale: 2,
+        useCORS: true,
+        logging: false
+      },
+      jsPDF: { 
+        unit: 'mm', 
+        format: 'a4', 
+        orientation: 'portrait' 
+      },
+      pagebreak: { mode: 'avoid-all' }
+    }
+    
+    // 生成PDF
+    await html2pdf().set(opt).from(container.querySelector('.pdf-container')).save()
+    
+    // 清理临时容器
+    document.body.removeChild(container)
+    
+    ElMessage.success('PDF下载成功')
+  } catch (error) {
+    console.error('PDF生成失败:', error)
+    ElMessage.error('PDF生成失败，请重试')
+  }
+}
+
+// 生成打印用HTML
+const generatePrintHTML = () => {
+  const pages = paginatedContent.value
+  
+  let pagesHTML = ''
+  pages.forEach((page, pageIdx) => {
+    let blocksHTML = ''
+    page.blocks.forEach(block => {
+      if (block.type === 'section-title') {
+        blocksHTML += `<div class="section-title">${block.icon} ${block.title}</div>`
+      } else if (block.type === 'summary') {
+        blocksHTML += `<p class="summary-text">${block.content}</p>`
+      } else if (block.type === 'education') {
+        blocksHTML += `
+          <div class="resume-item">
+            <div class="item-header">
+              <span class="item-name">${block.data.schoolName || '学校'}</span>
+              <span class="item-date">${formatDate(block.data.startDate)} - ${formatDate(block.data.endDate)}</span>
+            </div>
+            <div class="item-sub">${block.data.major}${block.data.degree ? ' · ' + block.data.degree : ''}</div>
+          </div>`
+      } else if (block.type === 'work') {
+        blocksHTML += `
+          <div class="resume-item">
+            <div class="item-header">
+              <span class="item-name">${block.data.companyName || '公司'}</span>
+              <span class="item-date">${formatDate(block.data.startDate)} - ${block.data.isCurrent ? '至今' : formatDate(block.data.endDate)}</span>
+            </div>
+            <div class="item-sub">${block.data.position}</div>
+            ${block.data.description ? `<p class="item-desc">${block.data.description}</p>` : ''}
+          </div>`
+      } else if (block.type === 'project') {
+        blocksHTML += `
+          <div class="resume-item">
+            <div class="item-header">
+              <span class="item-name">${block.data.projectName || '项目'}</span>
+              <span class="item-date">${formatDate(block.data.startDate)} - ${formatDate(block.data.endDate)}</span>
+            </div>
+            <div class="item-sub">${block.data.role}</div>
+            ${block.data.description ? `<p class="item-desc">${block.data.description}</p>` : ''}
+          </div>`
+      } else if (block.type === 'skill') {
+        blocksHTML += `
+          <div class="skill-item">
+            <span class="skill-name">${block.data.skillName}</span>
+            ${block.data.level ? `<span class="skill-level">${block.data.level}</span>` : ''}
+            ${block.data.description ? `<p class="skill-desc">${block.data.description}</p>` : ''}
+          </div>`
+      }
+    })
+    
+    // 头部只在第一页显示
+    const headerHTML = pageIdx === 0 ? `
+      <div class="resume-header">
+        ${!form.hideAvatar && form.avatar ? `<div class="header-avatar"><img src="${getAvatarUrl(form.avatar)}" crossorigin="anonymous" /></div>` : ''}
+        <div class="header-info">
+          <div class="header-name">${form.realName || '姓名'}</div>
+          <div class="header-expect">
+            ${form.expectedPosition ? `<span>${form.expectedPosition}</span>` : ''}
+            ${form.expectedCity ? `<span>${form.expectedCity}</span>` : ''}
+            ${form.expectedSalary ? `<span>${form.expectedSalary}</span>` : ''}
+          </div>
+          <div class="header-contact">
+            ${form.phone ? `<span>📞 ${form.phone}</span>` : ''}
+            ${form.email ? `<span>✉️ ${form.email}</span>` : ''}
+          </div>
+        </div>
+      </div>` : ''
+    
+    pagesHTML += `
+      <div class="a4-page">
+        ${headerHTML}
+        <div class="page-body">${blocksHTML}</div>
+      </div>`
+  })
+  
+  return `
+<div class="pdf-container">
+  <style>
+    .pdf-container { font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif; }
+    .a4-page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 10mm 12mm;
+      background: #fff;
+      box-sizing: border-box;
+      page-break-after: always;
+    }
+    .a4-page:last-child { page-break-after: auto; }
+    
+    .resume-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      border-radius: 4px;
+      margin-bottom: 12px;
+    }
+    .header-avatar { width: 50px; height: 50px; flex-shrink: 0; }
+    .header-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,0.3); }
+    .header-info { flex: 1; }
+    .header-name { font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+    .header-expect { display: flex; gap: 8px; font-size: 11px; color: #67C23A; margin-bottom: 4px; }
+    .header-expect span:not(:last-child)::after { content: '·'; margin-left: 8px; }
+    .header-contact { display: flex; gap: 12px; font-size: 11px; color: rgba(255,255,255,0.9); }
+    
+    .page-body { padding: 0 4px; }
+    
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1a1a2e;
+      padding-bottom: 4px;
+      margin: 10px 0 6px;
+      border-bottom: 2px solid #67C23A;
+    }
+    
+    .summary-text {
+      font-size: 11px;
+      color: #333;
+      line-height: 1.6;
+      text-align: justify;
+      margin: 0;
+    }
+    
+    .resume-item {
+      padding: 6px 0;
+      border-bottom: 1px dashed #e0e0e0;
+    }
+    .resume-item:last-child { border-bottom: none; }
+    .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+    .item-name { font-size: 12px; font-weight: 600; color: #1a1a2e; }
+    .item-date { font-size: 10px; color: #909399; }
+    .item-sub { font-size: 11px; color: #67C23A; margin-bottom: 3px; }
+    .item-desc { font-size: 10px; color: #606266; line-height: 1.5; white-space: pre-wrap; margin: 0; }
+    
+    .skill-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 0;
+      border-bottom: 1px dashed #e0e0e0;
+    }
+    .skill-item:last-child { border-bottom: none; }
+    .skill-name { font-size: 11px; font-weight: 600; color: #1a1a2e; }
+    .skill-level { font-size: 9px; color: #67C23A; padding: 1px 5px; background: rgba(103,194,58,0.1); border-radius: 3px; }
+    .skill-desc { width: 100%; font-size: 10px; color: #606266; line-height: 1.4; margin: 2px 0 0; }
+  </style>
+  ${pagesHTML}
+</div>`
+}
 
 // 加载用户信息填充表单
 const loadUserInfo = async () => {
@@ -793,201 +1045,205 @@ onMounted(async () => {
   
   .preview-scroll {
     flex: 1;
-    overflow-y: auto;
+    overflow: auto;
     padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
     
-    &::-webkit-scrollbar { width: 6px; }
-    &::-webkit-scrollbar-thumb { background: #888; border-radius: 3px; }
+    &::-webkit-scrollbar { width: 8px; }
+    &::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
   }
 }
 
-// A4多页容器
-.a4-pages {
+// A4纸张容器 - 固定尺寸，缩放适配
+.a4-paper-wrapper {
+  transform-origin: top center;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 24px;
+  gap: 20px;
 }
 
-// 单个A4页面
-.a4-page {
-  width: 420px;
-  height: 594px; // A4比例 420 * 1.414
+// A4纸张 - 标准尺寸 794px × 1123px (96dpi)
+.a4-paper {
+  width: 794px;
+  height: 1123px;
   background: #fff;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.3);
-  flex-shrink: 0;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
   position: relative;
+  flex-shrink: 0;
   overflow: hidden;
   
-  .page-number {
-    position: absolute;
-    bottom: 8px;
-    right: 12px;
-    font-size: 10px;
-    color: #999;
-  }
-  
   // 头部区域
-  .preview-header-section {
+  .resume-header {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    background: #1a1a2e;
+    gap: 20px;
+    padding: 24px 32px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
     
     .header-avatar {
       flex-shrink: 0;
-      .el-avatar { 
-        border: 2px solid rgba(255,255,255,0.2);
-        background: #fff;
+      width: 80px;
+      height: 80px;
+      
+      img {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 3px solid rgba(255,255,255,0.2);
       }
     }
     
     .header-info {
       flex: 1;
       
-      .info-row-1 {
+      .header-name {
+        font-size: 28px;
+        font-weight: 700;
+        color: #fff;
+        margin-bottom: 8px;
+      }
+      
+      .header-expect {
         display: flex;
-        align-items: baseline;
-        gap: 8px;
-        margin-bottom: 4px;
-        flex-wrap: wrap;
+        gap: 16px;
+        font-size: 14px;
+        color: #67C23A;
+        margin-bottom: 8px;
         
-        .info-name {
-          font-size: 16px;
-          font-weight: 600;
-          color: #fff;
-        }
-        
-        .info-expect {
-          font-size: 10px;
+        span:not(:last-child)::after {
+          content: '·';
+          margin-left: 16px;
           color: #67C23A;
         }
       }
       
-      .info-contact {
+      .header-contact {
         display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 10px;
-        color: rgba(255,255,255,0.85);
-        
-        span {
-          display: flex;
-          align-items: center;
-          gap: 3px;
-          .el-icon { font-size: 11px; color: #67C23A; }
-        }
+        gap: 24px;
+        font-size: 14px;
+        color: rgba(255,255,255,0.9);
       }
     }
   }
   
-  // 内容区块
-  .preview-section {
-    padding: 8px 16px;
+  // 页面主体
+  .page-body {
+    padding: 16px 32px;
+  }
+  
+  // 区块标题
+  .section-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #1a1a2e;
+    padding-bottom: 8px;
+    margin: 16px 0 12px;
+    border-bottom: 3px solid #67C23A;
     
-    &.section-title-only {
-      padding-bottom: 0;
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+  
+  // 自我评价
+  .summary-text {
+    font-size: 14px;
+    color: #333;
+    line-height: 1.8;
+    text-align: justify;
+  }
+  
+  // 经历条目
+  .resume-item {
+    padding: 12px 0;
+    border-bottom: 1px dashed #e0e0e0;
+    
+    &:last-child {
+      border-bottom: none;
     }
     
-    .section-title-bar {
+    .item-header {
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 4px;
-      font-size: 12px;
+      margin-bottom: 4px;
+      
+      .item-name {
+        font-size: 16px;
+        font-weight: 600;
+        color: #1a1a2e;
+      }
+      
+      .item-date {
+        font-size: 13px;
+        color: #909399;
+      }
+    }
+    
+    .item-sub {
+      font-size: 14px;
+      color: #67C23A;
+      margin-bottom: 6px;
+    }
+    
+    .item-desc {
+      font-size: 13px;
+      color: #606266;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+  }
+  
+  // 技能条目
+  .skill-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px dashed #e0e0e0;
+    
+    &:last-child {
+      border-bottom: none;
+    }
+    
+    .skill-name {
+      font-size: 15px;
       font-weight: 600;
       color: #1a1a2e;
-      margin-bottom: 6px;
-      padding-bottom: 3px;
-      border-bottom: 2px solid #67C23A;
-      
-      .section-icon { font-size: 11px; }
     }
     
-    .preview-text {
-      font-size: 10px;
+    .skill-level {
+      font-size: 12px;
+      color: #67C23A;
+      padding: 2px 8px;
+      background: rgba(103, 194, 58, 0.1);
+      border-radius: 4px;
+    }
+    
+    .skill-desc {
+      width: 100%;
+      font-size: 13px;
       color: #606266;
-      line-height: 1.5;
-      margin: 0;
+      line-height: 1.6;
+      margin-top: 4px;
     }
   }
   
-  .preview-section-item {
-    padding: 0 16px 6px;
-    
-    .preview-item {
-      padding-bottom: 6px;
-      border-bottom: 1px dashed #eee;
-      
-      &:last-child { border-bottom: none; }
-      
-      .item-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1px;
-        
-        .item-main { font-size: 11px; font-weight: 600; color: #1a1a2e; }
-        .item-date { font-size: 9px; color: #909399; white-space: nowrap; }
-      }
-      
-      .item-sub {
-        font-size: 10px;
-        color: #67C23A;
-        margin-bottom: 2px;
-      }
-      
-      .item-desc {
-        font-size: 9px;
-        color: #606266;
-        line-height: 1.4;
-        margin: 2px 0 0;
-        white-space: pre-wrap;
-      }
-    }
-  }
-  
-  .skills-list {
-    .skill-item {
-      margin-bottom: 6px;
-      padding-bottom: 6px;
-      border-bottom: 1px dashed #eee;
-      
-      &:last-child {
-        margin-bottom: 0;
-        padding-bottom: 0;
-        border-bottom: none;
-      }
-      
-      .skill-header {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-bottom: 2px;
-        
-        .skill-name {
-          font-size: 11px;
-          font-weight: 600;
-          color: #1a1a2e;
-        }
-        
-        .skill-level {
-          font-size: 9px;
-          color: #67C23A;
-          padding: 1px 4px;
-          background: rgba(103, 194, 58, 0.1);
-          border-radius: 2px;
-        }
-      }
-      
-      .skill-desc {
-        font-size: 9px;
-        color: #606266;
-        line-height: 1.4;
-        margin: 0;
-        white-space: pre-wrap;
-      }
-    }
+  // 页脚
+  .page-footer {
+    position: absolute;
+    bottom: 20px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 12px;
+    color: #909399;
   }
 }
 

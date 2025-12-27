@@ -55,7 +55,20 @@ public class ResumeServiceImpl extends ServiceImpl<ResumeMapper, Resume> impleme
         resume.setCompleteness(0);
         resume.setStatus(1);
         
+        // 保存个人信息
+        resume.setAvatar(dto.getAvatar());
+        resume.setRealName(dto.getRealName());
+        resume.setEmail(dto.getEmail());
+        resume.setPhone(dto.getPhone());
+        resume.setExpectedPosition(dto.getExpectedPosition());
+        resume.setExpectedSalary(dto.getExpectedSalary());
+        resume.setExpectedCity(dto.getExpectedCity());
+        resume.setAddress(dto.getAddress());
+        resume.setHideAvatar(dto.getHideAvatar());
+        resume.setSummary(dto.getSummary());
+        
         this.save(resume);
+        Long resumeId = resume.getId();
         
         // 如果是第一份简历，自动设为默认
         long count = this.count(new LambdaQueryWrapper<Resume>().eq(Resume::getUserId, userId));
@@ -64,7 +77,62 @@ public class ResumeServiceImpl extends ServiceImpl<ResumeMapper, Resume> impleme
             this.updateById(resume);
         }
         
-        return resume.getId();
+        // 保存工作经历
+        if (dto.getWorkExperiences() != null) {
+            for (int i = 0; i < dto.getWorkExperiences().size(); i++) {
+                ResumeWorkExpDTO expDTO = dto.getWorkExperiences().get(i);
+                ResumeWorkExp exp = new ResumeWorkExp();
+                BeanUtils.copyProperties(expDTO, exp);
+                exp.setId(null);
+                exp.setResumeId(resumeId);
+                exp.setSortOrder(i);
+                workExpMapper.insert(exp);
+            }
+        }
+        
+        // 保存教育经历
+        if (dto.getEducations() != null) {
+            for (int i = 0; i < dto.getEducations().size(); i++) {
+                ResumeEducationDTO eduDTO = dto.getEducations().get(i);
+                ResumeEducation edu = new ResumeEducation();
+                BeanUtils.copyProperties(eduDTO, edu);
+                edu.setId(null);
+                edu.setResumeId(resumeId);
+                edu.setSortOrder(i);
+                educationMapper.insert(edu);
+            }
+        }
+        
+        // 保存项目经历
+        if (dto.getProjects() != null) {
+            for (int i = 0; i < dto.getProjects().size(); i++) {
+                ResumeProjectDTO projDTO = dto.getProjects().get(i);
+                ResumeProject proj = new ResumeProject();
+                BeanUtils.copyProperties(projDTO, proj);
+                proj.setId(null);
+                proj.setResumeId(resumeId);
+                proj.setSortOrder(i);
+                projectMapper.insert(proj);
+            }
+        }
+        
+        // 保存技能特长
+        if (dto.getSkills() != null) {
+            for (int i = 0; i < dto.getSkills().size(); i++) {
+                ResumeSkillDTO skillDTO = dto.getSkills().get(i);
+                ResumeSkill skill = new ResumeSkill();
+                BeanUtils.copyProperties(skillDTO, skill);
+                skill.setId(null);
+                skill.setResumeId(resumeId);
+                skill.setSortOrder(i);
+                skillMapper.insert(skill);
+            }
+        }
+        
+        // 计算完整度
+        calculateCompleteness(resumeId);
+        
+        return resumeId;
     }
 
     /**
@@ -85,6 +153,18 @@ public class ResumeServiceImpl extends ServiceImpl<ResumeMapper, Resume> impleme
         resume.setResumeName(dto.getResumeName());
         resume.setTemplateId(dto.getTemplateId());
         resume.setIsPublic(dto.getIsPublic());
+        
+        // 更新个人信息
+        resume.setAvatar(dto.getAvatar());
+        resume.setRealName(dto.getRealName());
+        resume.setEmail(dto.getEmail());
+        resume.setPhone(dto.getPhone());
+        resume.setExpectedPosition(dto.getExpectedPosition());
+        resume.setExpectedSalary(dto.getExpectedSalary());
+        resume.setExpectedCity(dto.getExpectedCity());
+        resume.setAddress(dto.getAddress());
+        resume.setHideAvatar(dto.getHideAvatar());
+        resume.setSummary(dto.getSummary());
         
         this.updateById(resume);
         

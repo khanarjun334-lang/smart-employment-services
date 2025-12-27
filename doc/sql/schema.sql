@@ -114,17 +114,29 @@ CREATE TABLE `resume` (
     `user_id` BIGINT NOT NULL COMMENT '用户ID',
     `resume_name` VARCHAR(100) COMMENT '简历名称',
     `template_id` BIGINT COMMENT '模板ID',
+    `avatar` VARCHAR(255) COMMENT '头像',
+    `real_name` VARCHAR(50) COMMENT '姓名',
+    `email` VARCHAR(100) COMMENT '邮箱',
+    `phone` VARCHAR(20) COMMENT '电话',
+    `expected_position` VARCHAR(100) COMMENT '期望职位',
+    `expected_salary` VARCHAR(50) COMMENT '期望薪资',
+    `expected_city` VARCHAR(50) COMMENT '期望城市',
+    `address` VARCHAR(200) COMMENT '现居地址',
+    `summary` TEXT COMMENT '自我评价',
     `is_default` TINYINT DEFAULT 0 COMMENT '是否默认简历',
     `is_public` TINYINT DEFAULT 1 COMMENT '是否公开',
+    `hide_avatar` TINYINT DEFAULT 0 COMMENT '是否隐藏头像',
     `view_count` INT DEFAULT 0 COMMENT '被查看次数',
     `download_count` INT DEFAULT 0 COMMENT '下载次数',
     `completeness` INT DEFAULT 0 COMMENT '完整度百分比',
     `status` TINYINT DEFAULT 1 COMMENT '状态:0-禁用,1-正常',
-    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
-    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP 
+        ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     INDEX `idx_user_id` (`user_id`),
     INDEX `idx_is_public` (`is_public`)
 ) COMMENT '简历主表';
+
 
 -- 工作经历表
 CREATE TABLE `resume_work_exp` (
@@ -171,13 +183,16 @@ CREATE TABLE `resume_project` (
 
 -- 技能特长表
 CREATE TABLE `resume_skill` (
-    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '技能ID',
     `resume_id` BIGINT NOT NULL COMMENT '简历ID',
     `skill_name` VARCHAR(100) COMMENT '技能名称',
     `proficiency` TINYINT COMMENT '熟练度:1-了解,2-熟悉,3-精通',
-    `sort_order` INT DEFAULT 0,
+    `level` VARCHAR(20) COMMENT '熟练程度文字',
+    `description` TEXT COMMENT '技能描述',
+    `sort_order` INT DEFAULT 0 COMMENT '排序值',
     INDEX `idx_resume_id` (`resume_id`)
 ) COMMENT '技能特长表';
+
 
 -- 简历模板表
 CREATE TABLE `resume_template` (
