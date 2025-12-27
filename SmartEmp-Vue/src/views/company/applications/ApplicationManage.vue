@@ -1,177 +1,211 @@
 <template>
-  <div class="application-manage-page">
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>收到的简历</span>
-          <el-radio-group v-model="statusFilter" @change="handleSearch">
-            <el-radio-button :label="undefined">全部</el-radio-button>
-            <el-radio-button :label="1">待处理</el-radio-button>
-            <el-radio-button :label="2">已查看</el-radio-button>
-            <el-radio-button :label="3">已邀请</el-radio-button>
-            <el-radio-button :label="4">不合适</el-radio-button>
-            <el-radio-button :label="5">已录用</el-radio-button>
-          </el-radio-group>
+  <div class="application-page">
+    <div class="page-card">
+      <div class="card-header">
+        <h3>收到的简历</h3>
+        <div class="status-tabs">
+          <button 
+            v-for="tab in statusTabs" 
+            :key="tab.value"
+            class="tab-btn"
+            :class="{ active: statusFilter === tab.value }"
+            @click="changeStatus(tab.value)"
+          >
+            {{ tab.label }}
+          </button>
         </div>
-      </template>
+      </div>
 
       <!-- 简历列表 -->
-      <el-table :data="applicationList" style="width: 100%">
-        <el-table-column prop="jobTitle" label="应聘职位" width="180" />
-        <el-table-column prop="seekerName" label="求职者" width="120" />
-        <el-table-column prop="resumeName" label="简历" width="150" />
-        <el-table-column label="状态" width="120">
-          <template #default="{ row }">
-            <el-tag v-if="row.status === 1" type="warning">待处理</el-tag>
-            <el-tag v-else-if="row.status === 2" type="primary">已查看</el-tag>
-            <el-tag v-else-if="row.status === 3" type="success">已邀请</el-tag>
-            <el-tag v-else-if="row.status === 4" type="info">不合适</el-tag>
-            <el-tag v-else-if="row.status === 5" type="success">已录用</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="投递时间" width="180">
-          <template #default="{ row }">
-            {{ formatTime(row.applyTime) }}
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="320" fixed="right">
-          <template #default="{ row }">
-            <el-button type="primary" size="small" text @click="viewResume(row)">
-              查看简历
-            </el-button>
-            <el-button type="success" size="small" text @click="handleChat(row)">
-              沟通
-            </el-button>
-            <el-button 
-              v-if="row.status < 3"
-              type="warning" 
-              size="small" 
-              text
-              @click="inviteInterview(row)"
-            >
-              邀请面试
-            </el-button>
-            <el-dropdown @command="(cmd: string) => handleStatusChange(row, cmd)">
-              <el-button size="small" text>
-                更多<el-icon class="el-icon--right"><arrow-down /></el-icon>
-              </el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="suitable">标记为合适</el-dropdown-item>
-                  <el-dropdown-item command="unsuitable">不合适</el-dropdown-item>
-                  <el-dropdown-item command="hired">标记为已录用</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="table-container">
+        <div v-if="loading" class="loading-state">
+          <div class="spinner"></div>
+          <p>加载中...</p>
+        </div>
+
+        <div v-else-if="applicationList.length === 0" class="empty-state">
+          <div class="empty-icon">📄</div>
+          <p>暂无简历</p>
+        </div>
+
+        <table v-else class="data-table">
+          <thead>
+            <tr>
+              <th>应聘职位</th>
+              <th>求职者</th>
+              <th>简历</th>
+              <th>状态</th>
+              <th>投递时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in applicationList" :key="row.id">
+              <td class="job-title">{{ row.jobTitle }}</td>
+              <td>{{ row.seekerName }}</td>
+              <td>{{ row.resumeName }}</td>
+              <td>
+                <span class="status-tag" :class="getStatusClass(row.status)">
+                  {{ getStatusName(row.status) }}
+                </span>
+              </td>
+              <td>{{ formatTime(row.applyTime) }}</td>
+              <td class="actions">
+                <button class="action-btn primary" @click="viewResume(row)">查看简历</button>
+                <button class="action-btn success" @click="handleChat(row)">沟通</button>
+                <button 
+                  v-if="row.status < 3"
+                  class="action-btn warning" 
+                  @click="inviteInterview(row)"
+                >邀请面试</button>
+                <div class="dropdown">
+                  <button class="action-btn more">更多 ▾</button>
+                  <div class="dropdown-menu">
+                    <button @click="handleStatusChange(row, 'suitable')">标记为合适</button>
+                    <button @click="handleStatusChange(row, 'unsuitable')">不合适</button>
+                    <button @click="handleStatusChange(row, 'hired')">标记为已录用</button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :total="total"
-          layout="total, prev, pager, next"
-          @current-change="handleSearch"
-        />
+      <div v-if="total > size" class="pagination">
+        <button class="page-btn" :disabled="page === 1" @click="changePage(page - 1)">上一页</button>
+        <div class="page-numbers">
+          <button 
+            v-for="p in displayPages" 
+            :key="p"
+            class="page-num"
+            :class="{ active: p === page }"
+            @click="changePage(p)"
+          >{{ p }}</button>
+        </div>
+        <button class="page-btn" :disabled="page >= totalPages" @click="changePage(page + 1)">下一页</button>
+        <span class="page-info">共 {{ total }} 条</span>
       </div>
-    </el-card>
+    </div>
 
-    <!-- 简历详情对话框 -->
-    <el-dialog v-model="resumeVisible" title="简历详情" width="900px">
-      <div v-if="currentResume" class="resume-detail">
-        <h2>{{ currentResume.resumeName }}</h2>
-        
-        <!-- 基本信息 -->
-        <el-descriptions title="基本信息" :column="2" border>
-          <el-descriptions-item label="姓名">{{ currentResume.seekerName }}</el-descriptions-item>
-          <el-descriptions-item label="完整度">{{ currentResume.completeness }}%</el-descriptions-item>
-        </el-descriptions>
-        
-        <!-- 工作经历 -->
-        <div v-if="currentResume.workExperiences && currentResume.workExperiences.length > 0">
-          <el-divider content-position="left">工作经历</el-divider>
-          <div v-for="(item, index) in currentResume.workExperiences" :key="index" class="experience-item">
-            <h4>{{ item.position }} - {{ item.companyName }}</h4>
-            <p class="time">{{ item.startDate }} 至 {{ item.isCurrent ? '至今' : item.endDate }}</p>
-            <p>{{ item.description }}</p>
-          </div>
+    <!-- 简历详情弹窗 -->
+    <div v-if="resumeVisible" class="modal-overlay" @click.self="resumeVisible = false">
+      <div class="modal-content modal-large">
+        <div class="modal-header">
+          <h2>简历详情</h2>
+          <button class="close-btn" @click="resumeVisible = false">✕</button>
         </div>
         
-        <!-- 教育经历 -->
-        <div v-if="currentResume.educations && currentResume.educations.length > 0">
-          <el-divider content-position="left">教育经历</el-divider>
-          <div v-for="(item, index) in currentResume.educations" :key="index" class="experience-item">
-            <h4>{{ item.schoolName }} - {{ item.major }}</h4>
-            <p class="time">{{ item.degree }} | {{ item.startDate }} 至 {{ item.endDate }}</p>
+        <div v-if="currentResume" class="modal-body">
+          <div class="resume-header">
+            <h3>{{ currentResume.resumeName }}</h3>
+            <span class="completeness">完整度: {{ currentResume.completeness }}%</span>
           </div>
-        </div>
-        
-        <!-- 技能特长 -->
-        <div v-if="currentResume.skills && currentResume.skills.length > 0">
-          <el-divider content-position="left">技能特长</el-divider>
-          <div class="skills">
-            <el-tag 
-              v-for="skill in currentResume.skills" 
-              :key="skill.id"
-              :type="skill.proficiency === 3 ? 'success' : skill.proficiency === 2 ? 'primary' : 'info'"
-            >
-              {{ skill.skillName }}
-            </el-tag>
+          
+          <div class="resume-section">
+            <h4>📋 基本信息</h4>
+            <div class="info-grid">
+              <div class="info-item"><span class="label">姓名:</span> {{ currentResume.seekerName || currentResume.realName }}</div>
+              <div class="info-item"><span class="label">期望职位:</span> {{ currentResume.expectedPosition || '-' }}</div>
+              <div class="info-item"><span class="label">期望薪资:</span> {{ currentResume.expectedSalary || '-' }}</div>
+              <div class="info-item"><span class="label">期望城市:</span> {{ currentResume.expectedCity || '-' }}</div>
+            </div>
+          </div>
+          
+          <div v-if="currentResume.workExperiences?.length" class="resume-section">
+            <h4>💼 工作经历</h4>
+            <div v-for="(item, index) in currentResume.workExperiences" :key="index" class="exp-item">
+              <div class="exp-header">
+                <span class="exp-title">{{ item.position }} - {{ item.companyName }}</span>
+                <span class="exp-time">{{ item.startDate }} 至 {{ item.isCurrent ? '至今' : item.endDate }}</span>
+              </div>
+              <p class="exp-desc">{{ item.description }}</p>
+            </div>
+          </div>
+          
+          <div v-if="currentResume.educations?.length" class="resume-section">
+            <h4>🎓 教育经历</h4>
+            <div v-for="(item, index) in currentResume.educations" :key="index" class="exp-item">
+              <div class="exp-header">
+                <span class="exp-title">{{ item.schoolName }} - {{ item.major }}</span>
+                <span class="exp-time">{{ item.degree }} | {{ item.startDate }} 至 {{ item.endDate }}</span>
+              </div>
+            </div>
+          </div>
+          
+          <div v-if="currentResume.skills?.length" class="resume-section">
+            <h4>🛠 技能特长</h4>
+            <div class="skills-list">
+              <span 
+                v-for="skill in currentResume.skills" 
+                :key="skill.id"
+                class="skill-tag"
+                :class="getSkillClass(skill.proficiency)"
+              >
+                {{ skill.skillName }}
+              </span>
+            </div>
           </div>
         </div>
       </div>
-    </el-dialog>
+    </div>
 
-    <!-- 面试邀请对话框 -->
-    <el-dialog v-model="interviewVisible" title="邀请面试" width="600px">
-      <el-form :model="interviewForm" label-width="100px">
-        <el-form-item label="面试时间">
-          <el-date-picker
-            v-model="interviewForm.interviewTime"
-            type="datetime"
-            placeholder="选择日期时间"
-            style="width: 100%"
-          />
-        </el-form-item>
-        <el-form-item label="面试地点">
-          <el-input v-model="interviewForm.interviewAddress" placeholder="请输入面试地点" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input 
-            v-model="interviewForm.interviewRemark" 
-            type="textarea"
-            :rows="3"
-            placeholder="面试相关要求或提示"
-          />
-        </el-form-item>
-      </el-form>
-      
-      <template #footer>
-        <el-button @click="interviewVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitInterview">发送邀请</el-button>
-      </template>
-    </el-dialog>
+    <!-- 面试邀请弹窗 -->
+    <div v-if="interviewVisible" class="modal-overlay" @click.self="interviewVisible = false">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>邀请面试</h2>
+          <button class="close-btn" @click="interviewVisible = false">✕</button>
+        </div>
+        
+        <div class="modal-body">
+          <div class="form-group">
+            <label>面试时间</label>
+            <input v-model="interviewForm.interviewTime" type="datetime-local" class="form-input" />
+          </div>
+          <div class="form-group">
+            <label>面试地点</label>
+            <input v-model="interviewForm.interviewAddress" type="text" class="form-input" placeholder="请输入面试地点" />
+          </div>
+          <div class="form-group">
+            <label>备注</label>
+            <textarea v-model="interviewForm.interviewRemark" class="form-textarea" rows="3" placeholder="面试相关要求或提示"></textarea>
+          </div>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn-secondary" @click="interviewVisible = false">取消</button>
+          <button class="btn-primary" @click="submitInterview">发送邀请</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { ArrowDown } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import { companyChatApi } from '@/api/chat'
 
 const router = useRouter()
+
+const statusTabs = [
+  { label: '全部', value: undefined },
+  { label: '待处理', value: 1 },
+  { label: '已查看', value: 2 },
+  { label: '已邀请', value: 3 },
+  { label: '不合适', value: 4 },
+  { label: '已录用', value: 5 }
+]
 
 const applicationList = ref<any[]>([])
 const statusFilter = ref<number | undefined>(undefined)
 const page = ref(1)
 const size = ref(10)
 const total = ref(0)
+const loading = ref(false)
 
 const resumeVisible = ref(false)
 const currentResume = ref<any>(null)
@@ -184,48 +218,79 @@ const interviewForm = reactive({
   interviewRemark: ''
 })
 
-// 加载投递列表
+const totalPages = computed(() => Math.ceil(total.value / size.value))
+const displayPages = computed(() => {
+  const pages: number[] = []
+  const start = Math.max(1, page.value - 2)
+  const end = Math.min(totalPages.value, page.value + 2)
+  for (let i = start; i <= end; i++) pages.push(i)
+  return pages
+})
+
+const getStatusName = (status: number) => {
+  const names: Record<number, string> = { 1: '待处理', 2: '已查看', 3: '已邀请', 4: '不合适', 5: '已录用' }
+  return names[status] || '-'
+}
+
+const getStatusClass = (status: number) => {
+  const classes: Record<number, string> = { 1: 'status-warning', 2: 'status-primary', 3: 'status-success', 4: 'status-info', 5: 'status-success' }
+  return classes[status] || ''
+}
+
+const getSkillClass = (proficiency: number) => {
+  const classes: Record<number, string> = { 1: 'skill-basic', 2: 'skill-medium', 3: 'skill-expert' }
+  return classes[proficiency] || ''
+}
+
+const formatTime = (time: string) => {
+  if (!time) return '-'
+  return new Date(time).toLocaleString()
+}
+
 const handleSearch = async () => {
+  loading.value = true
   try {
     const res = await request.get('/company/applications', {
-      params: {
-        page: page.value,
-        size: size.value,
-        status: statusFilter.value
-      }
+      params: { page: page.value, size: size.value, status: statusFilter.value }
     })
-    
     if (res.code === 200) {
-      applicationList.value = res.data.records
-      total.value = res.data.total
+      applicationList.value = res.data.records || []
+      total.value = res.data.total || 0
     }
-  } catch (error: any) {
+  } catch (error) {
     console.error('加载失败', error)
+  } finally {
+    loading.value = false
   }
 }
 
-// 查看简历
+const changeStatus = (status: number | undefined) => {
+  statusFilter.value = status
+  page.value = 1
+  handleSearch()
+}
+
+const changePage = (newPage: number) => {
+  page.value = newPage
+  handleSearch()
+}
+
 const viewResume = async (application: any) => {
   try {
-    // 获取简历详情
     const res = await request.get(`/seeker/resumes/${application.resumeId}`)
-    
     if (res.code === 200) {
       currentResume.value = res.data
       currentResume.value.seekerName = application.seekerName
       resumeVisible.value = true
-      
-      // 标记为已查看
       if (application.status === 1) {
         await handleStatusChange(application, 'viewed')
       }
     }
-  } catch (error: any) {
-    ElMessage.error('加载失败')
+  } catch (error) {
+    alert('加载失败')
   }
 }
 
-// 邀请面试
 const inviteInterview = (application: any) => {
   currentApplication.value = application
   interviewForm.interviewTime = ''
@@ -234,149 +299,522 @@ const inviteInterview = (application: any) => {
   interviewVisible.value = true
 }
 
-// 提交面试邀请
 const submitInterview = async () => {
   if (!interviewForm.interviewTime || !interviewForm.interviewAddress) {
-    ElMessage.warning('请填写面试时间和地点')
+    alert('请填写面试时间和地点')
     return
   }
-  
   try {
-    const res = await request.post(
-      `/company/applications/${currentApplication.value.id}/interview`,
-      interviewForm
-    )
-    
+    const res = await request.post(`/company/applications/${currentApplication.value.id}/interview`, interviewForm)
     if (res.code === 200) {
-      ElMessage.success('面试邀请已发送')
+      alert('面试邀请已发送')
       interviewVisible.value = false
       handleSearch()
     }
-  } catch (error: any) {
-    ElMessage.error('发送失败')
+  } catch (error) {
+    alert('发送失败')
   }
 }
 
-// 更改状态
 const handleStatusChange = async (application: any, command: string) => {
   let status = application.status
   let feedback = ''
   
   switch (command) {
-    case 'viewed':
-      status = 2
-      break
-    case 'suitable':
-      status = 2
-      feedback = '您的简历很符合我们的要求'
-      break
-    case 'unsuitable':
-      status = 4
-      feedback = '感谢您的投递,但暂时不太符合我们的要求'
-      break
-    case 'hired':
-      status = 5
-      feedback = '恭喜您,我们决定录用您!'
-      break
+    case 'viewed': status = 2; break
+    case 'suitable': status = 2; feedback = '您的简历很符合我们的要求'; break
+    case 'unsuitable': status = 4; feedback = '感谢您的投递,但暂时不太符合我们的要求'; break
+    case 'hired': status = 5; feedback = '恭喜您,我们决定录用您!'; break
   }
   
   try {
-    const res = await request.put(
-      `/company/applications/${application.id}/status`,
-      null,
-      {
-        params: { status, feedback }
-      }
-    )
-    
+    const res = await request.put(`/company/applications/${application.id}/status`, null, {
+      params: { status, feedback }
+    })
     if (res.code === 200) {
-      ElMessage.success('操作成功')
+      if (command !== 'viewed') alert('操作成功')
       handleSearch()
     }
-  } catch (error: any) {
-    ElMessage.error('操作失败')
+  } catch (error) {
+    alert('操作失败')
   }
 }
 
-// 格式化时间
-const formatTime = (time: string) => {
-  if (!time) return '-'
-  return new Date(time).toLocaleString()
-}
-
-// 发起聊天
 const handleChat = async (application: any) => {
   if (!application.userId) {
-    ElMessage.warning('无法获取求职者信息')
+    alert('无法获取求职者信息')
     return
   }
-  
   try {
     const res = await companyChatApi.createOrGetSession(application.userId, application.jobId)
     if (res.code === 200) {
       router.push(`/company/chat/${res.data.id}`)
     } else {
-      ElMessage.error(res.msg || '创建会话失败')
+      alert(res.msg || '创建会话失败')
     }
-  } catch (error: any) {
-    ElMessage.error(error.message || '创建会话失败')
+  } catch (error) {
+    alert('创建会话失败')
   }
 }
 
-onMounted(() => {
-  handleSearch()
-})
+onMounted(() => handleSearch())
 </script>
 
+
 <style scoped lang="scss">
-.application-manage-page {
+.application-page {
   padding: 20px;
+}
+
+.page-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
   
-  .card-header {
+  h3 {
+    margin: 0;
+    font-size: 18px;
+    color: #1a1a2e;
+  }
+}
+
+.status-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tab-btn {
+  padding: 8px 16px;
+  border: 1px solid #dcdfe6;
+  background: #fff;
+  color: #606266;
+  font-size: 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  
+  &:hover {
+    border-color: #67c23a;
+    color: #67c23a;
+  }
+  
+  &.active {
+    background: linear-gradient(135deg, #67c23a, #4a9c2d);
+    border-color: transparent;
+    color: #fff;
+  }
+}
+
+.table-container {
+  min-height: 300px;
+}
+
+.loading-state, .empty-state {
+  padding: 60px 20px;
+  text-align: center;
+  color: #909399;
+  
+  .spinner {
+    width: 36px;
+    height: 36px;
+    border: 3px solid #f0f0f0;
+    border-top-color: #67c23a;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+  }
+  
+  .empty-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+    opacity: 0.5;
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  
+  th, td {
+    padding: 14px 12px;
+    text-align: left;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 14px;
+  }
+  
+  th {
+    background: #fafafa;
+    color: #606266;
+    font-weight: 500;
+  }
+  
+  td {
+    color: #303133;
+  }
+  
+  .job-title {
+    font-weight: 500;
+    color: #1a1a2e;
+  }
+}
+
+.status-tag {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  
+  &.status-warning { background: #fdf6ec; color: #e6a23c; }
+  &.status-primary { background: #ecf5ff; color: #409eff; }
+  &.status-success { background: #f0f9eb; color: #67c23a; }
+  &.status-info { background: #f4f4f5; color: #909399; }
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.action-btn {
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 4px;
+  
+  &.primary { color: #409eff; &:hover { background: #ecf5ff; } }
+  &.success { color: #67c23a; &:hover { background: #f0f9eb; } }
+  &.warning { color: #e6a23c; &:hover { background: #fdf6ec; } }
+  &.more { color: #909399; &:hover { background: #f5f5f5; } }
+}
+
+.dropdown {
+  position: relative;
+  
+  .dropdown-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    padding: 8px 0;
+    min-width: 120px;
+    z-index: 100;
+    
+    button {
+      display: block;
+      width: 100%;
+      padding: 8px 16px;
+      border: none;
+      background: transparent;
+      text-align: left;
+      font-size: 13px;
+      color: #606266;
+      cursor: pointer;
+      
+      &:hover {
+        background: #f5f7fa;
+        color: #67c23a;
+      }
+    }
+  }
+  
+  &:hover .dropdown-menu {
+    display: block;
+  }
+}
+
+.pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #f0f0f0;
+  
+  .page-btn {
+    padding: 6px 14px;
+    border: 1px solid #dcdfe6;
+    background: #fff;
+    color: #606266;
+    font-size: 13px;
+    border-radius: 4px;
+    cursor: pointer;
+    
+    &:hover:not(:disabled) { border-color: #67c23a; color: #67c23a; }
+    &:disabled { opacity: 0.5; cursor: not-allowed; }
+  }
+  
+  .page-numbers {
+    display: flex;
+    gap: 6px;
+    
+    .page-num {
+      width: 32px;
+      height: 32px;
+      border: 1px solid #dcdfe6;
+      background: #fff;
+      color: #606266;
+      font-size: 13px;
+      border-radius: 4px;
+      cursor: pointer;
+      
+      &:hover { border-color: #67c23a; color: #67c23a; }
+      &.active { background: #67c23a; border-color: #67c23a; color: #fff; }
+    }
+  }
+  
+  .page-info {
+    font-size: 13px;
+    color: #909399;
+  }
+}
+
+/* 弹窗样式 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: #fff;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  
+  &.modal-large {
+    max-width: 800px;
+  }
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid #f0f0f0;
+  
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    color: #1a1a2e;
+  }
+  
+  .close-btn {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: #f5f5f5;
+    border-radius: 50%;
+    font-size: 16px;
+    color: #909399;
+    cursor: pointer;
+    
+    &:hover { background: #e0e0e0; }
+  }
+}
+
+.modal-body {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.btn-primary {
+  padding: 10px 24px;
+  background: linear-gradient(135deg, #67c23a, #4a9c2d);
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(103, 194, 58, 0.4);
+  }
+}
+
+.btn-secondary {
+  padding: 10px 24px;
+  background: #fff;
+  border: 1px solid #dcdfe6;
+  border-radius: 8px;
+  color: #606266;
+  font-size: 14px;
+  cursor: pointer;
+  
+  &:hover { border-color: #c0c4cc; }
+}
+
+/* 简历详情样式 */
+.resume-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f0f0f0;
+  
+  h3 {
+    margin: 0;
+    font-size: 20px;
+    color: #1a1a2e;
+  }
+  
+  .completeness {
+    padding: 4px 12px;
+    background: #f0f9eb;
+    color: #67c23a;
+    border-radius: 12px;
+    font-size: 13px;
+  }
+}
+
+.resume-section {
+  margin-bottom: 24px;
+  
+  h4 {
+    margin: 0 0 16px 0;
+    font-size: 16px;
+    color: #1a1a2e;
+  }
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  
+  .info-item {
+    font-size: 14px;
+    color: #606266;
+    
+    .label {
+      color: #909399;
+      margin-right: 8px;
+    }
+  }
+}
+
+.exp-item {
+  padding: 16px;
+  background: #fafafa;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  
+  .exp-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-  }
-  
-  .pagination {
-    margin-top: 20px;
-    display: flex;
-    justify-content: flex-end;
-  }
-  
-  .resume-detail {
-    h2 {
-      margin-bottom: 20px;
+    margin-bottom: 8px;
+    
+    .exp-title {
+      font-weight: 500;
+      color: #1a1a2e;
     }
     
-    .experience-item {
-      margin-bottom: 20px;
-      padding: 12px;
-      background: #f5f7fa;
-      border-radius: 4px;
-      
-      h4 {
-        margin: 0 0 8px 0;
-        color: #303133;
-      }
-      
-      .time {
-        color: #909399;
-        font-size: 14px;
-        margin: 4px 0;
-      }
-      
-      p {
-        line-height: 1.6;
-        margin: 4px 0;
-      }
-    }
-    
-    .skills {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
+    .exp-time {
+      font-size: 13px;
+      color: #909399;
     }
   }
+  
+  .exp-desc {
+    margin: 0;
+    font-size: 14px;
+    color: #606266;
+    line-height: 1.6;
+  }
+}
+
+.skills-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skill-tag {
+  padding: 6px 14px;
+  border-radius: 16px;
+  font-size: 13px;
+  
+  &.skill-basic { background: #f4f4f5; color: #909399; }
+  &.skill-medium { background: #ecf5ff; color: #409eff; }
+  &.skill-expert { background: #f0f9eb; color: #67c23a; }
+}
+
+/* 表单样式 */
+.form-group {
+  margin-bottom: 20px;
+  
+  label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: #606266;
+  }
+}
+
+.form-input, .form-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #303133;
+  box-sizing: border-box;
+  
+  &:focus {
+    outline: none;
+    border-color: #67c23a;
+  }
+  
+  &::placeholder {
+    color: #c0c4cc;
+  }
+}
+
+.form-textarea {
+  resize: vertical;
+  min-height: 80px;
 }
 </style>

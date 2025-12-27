@@ -249,6 +249,12 @@ const router = createRouter({
           meta: { title: '收到的简历', allowedRoles: [UserType.COMPANY] }
         },
         {
+          path: 'talents',
+          name: 'CompanyTalents',
+          component: () => import('@/views/company/talents/TalentMarket.vue'),
+          meta: { title: '人才市场', allowedRoles: [UserType.COMPANY] }
+        },
+        {
           path: 'profile',
           name: 'CompanyProfile',
           component: () => import('@/views/company/profile/CompanyProfile.vue'),
