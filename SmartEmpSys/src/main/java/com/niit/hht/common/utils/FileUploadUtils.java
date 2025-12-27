@@ -4,8 +4,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.annotation.PostConstruct;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.UUID;
 
 /**
@@ -16,6 +20,27 @@ public class FileUploadUtils {
 
     @Value("${file.upload-path}")
     private String uploadPath;
+    
+    private Path absoluteUploadPath;
+    
+    @PostConstruct
+    public void init() {
+        // 将相对路径转换为绝对路径
+        try {
+            // 获取项目根目录的绝对路径
+            Path currentPath = Paths.get("").toAbsolutePath();
+            absoluteUploadPath = currentPath.resolve(uploadPath.replace("./", "")).normalize();
+            
+            // 确保目录存在
+            if (!Files.exists(absoluteUploadPath)) {
+                Files.createDirectories(absoluteUploadPath);
+            }
+            
+            System.out.println("文件上传目录: " + absoluteUploadPath.toString());
+        } catch (IOException e) {
+            throw new RuntimeException("创建上传目录失败", e);
+        }
+    }
 
     /**
      * 上传文件
@@ -27,10 +52,9 @@ public class FileUploadUtils {
             throw new IllegalArgumentException("文件不能为空");
         }
 
-        // 创建上传目录
-        File uploadDir = new File(uploadPath);
-        if (!uploadDir.exists()) {
-            uploadDir.mkdirs();
+        // 确保上传目录存在
+        if (!Files.exists(absoluteUploadPath)) {
+            Files.createDirectories(absoluteUploadPath);
         }
 
         // 获取原始文件名
@@ -44,8 +68,8 @@ public class FileUploadUtils {
         String filename = UUID.randomUUID().toString() + extension;
 
         // 保存文件
-        File dest = new File(uploadDir, filename);
-        file.transferTo(dest);
+        Path destPath = absoluteUploadPath.resolve(filename);
+        file.transferTo(destPath.toFile());
 
         // 返回访问路径
         return "/uploads/" + filename;
@@ -60,8 +84,12 @@ public class FileUploadUtils {
         }
         
         String filename = filePath.substring("/uploads/".length());
-        File file = new File(uploadPath, filename);
+        Path file = absoluteUploadPath.resolve(filename);
         
-        return file.exists() && file.delete();
+        try {
+            return Files.deleteIfExists(file);
+        } catch (IOException e) {
+            return false;
+        }
     }
 }

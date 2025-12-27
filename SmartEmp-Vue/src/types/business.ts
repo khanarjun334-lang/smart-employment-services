@@ -1,4 +1,4 @@
-// 求职者
+// 求职�?
 export interface JobSeeker {
   id?: number
   userId?: number
@@ -20,7 +20,7 @@ export interface JobSeeker {
   updateTime?: string
 }
 
-// 简历
+// 简�?
 export interface Resume {
   id?: number
   seekerId?: number
@@ -54,7 +54,7 @@ export interface Company {
   contactPhone?: string
   contactEmail?: string
   logo?: string
-  status?: number // 1:已认证 0:未认证
+  status?: number // 1:已认�?0:未认�?
   createTime?: string
   updateTime?: string
 }
@@ -73,7 +73,7 @@ export interface JobPosition {
   jobRequirements?: string
   workAddress?: string
   recruiterCount?: number
-  status?: number // 1:招聘中 2:已暂停 3:已结束
+  status?: number // 1:招聘�?2:已暂�?3:已结�?
   viewCount?: number
   applicationCount?: number
   publishTime?: string
@@ -93,13 +93,13 @@ export interface JobCategory {
   updateTime?: string
 }
 
-// 投递记录
+// 投递记�?
 export interface JobApplication {
   id?: number
   positionId?: number
   seekerId?: number
   resumeId?: number
-  status?: number // 1:待查看 2:已查看 3:面试邀请 4:已录用 5:已拒绝
+  status?: number // 1:待查�?2:已查�?3:面试邀�?4:已录�?5:已拒�?
   applyTime?: string
   viewTime?: string
   createTime?: string
@@ -133,7 +133,7 @@ export interface StudentEmployment {
   studentName?: string
   major?: string
   graduationYear?: number
-  employmentStatus?: number // 1:已就业 2:待业 3:升学 4:创业
+  employmentStatus?: number // 1:已就�?2:待业 3:升学 4:创业
   companyName?: string
   position?: string
   salary?: string

@@ -33,7 +33,7 @@ public class JobSeeker {
 
     private Integer graduateYear;
 
-    private Integer workYears;
+    private String workYears;
 
     private String currentCity;
 

@@ -126,7 +126,7 @@ const handleCategoryChange = () => {
 // 加载数据
 const loadData = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/seeker/announcements', {
+    const response = await axios.get('http://localhost:8080/api/seeker/announcements', {
       params: {
         page: page.value,
         size: pageSize.value,
@@ -140,7 +140,7 @@ const loadData = async () => {
     }
   } catch (error) {
     console.error('加载公告列表失败:', error)
-    // 如果后端接口还没准备好,使用模拟数据
+    // 如果后端接口还没准备好，使用模拟数据
     announcementList.value = [
       {
         id: 1,

@@ -1,7 +1,7 @@
 <template>
   <div class="admin-profile">
     <el-row :gutter="20">
-      <!-- 左侧：用户信息卡片 -->
+      <!-- 左侧：用户信息卡�?-->
       <el-col :span="8">
         <el-card class="user-card">
           <div class="user-header">
@@ -14,7 +14,7 @@
           <div class="user-info-list">
             <div class="info-item">
               <el-icon><Message /></el-icon>
-              <span>{{ formData.email || '未设置邮箱' }}</span>
+              <span>{{ formData.email || '未设置邮�? }}</span>
             </div>
             <div class="info-item">
               <el-icon><Phone /></el-icon>
@@ -22,13 +22,13 @@
             </div>
             <div class="info-item">
               <el-icon><Calendar /></el-icon>
-              <span>注册时间：2025-01-01</span>
+              <span>注册时间�?025-01-01</span>
             </div>
           </div>
         </el-card>
       </el-col>
       
-      <!-- 右侧：编辑表单 -->
+      <!-- 右侧：编辑表�?-->
       <el-col :span="16">
         <!-- 基本信息 -->
         <el-card class="form-card">
@@ -48,7 +48,7 @@
           >
             <el-row :gutter="20">
               <el-col :span="12">
-                <el-form-item label="用户名">
+                <el-form-item label="用户�?>
                   <el-input v-model="formData.username" disabled />
                 </el-form-item>
               </el-col>
@@ -61,11 +61,11 @@
             <el-row :gutter="20">
               <el-col :span="12">
                 <el-form-item label="邮箱" prop="email">
-                  <el-input v-model="formData.email" placeholder="请输入邮箱" />
+                  <el-input v-model="formData.email" placeholder="请输入邮�? />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="手机号" prop="phone">
+                <el-form-item label="手机�? prop="phone">
                   <el-input v-model="formData.phone" placeholder="请输入手机号" />
                 </el-form-item>
               </el-col>
@@ -100,7 +100,7 @@
                   <el-input 
                     v-model="passwordData.oldPassword" 
                     type="password" 
-                    placeholder="请输入当前密码"
+                    placeholder="请输入当前密�?
                     show-password
                   />
                 </el-form-item>
@@ -108,7 +108,7 @@
             </el-row>
             <el-row :gutter="20">
               <el-col :span="12">
-                <el-form-item label="新密码" prop="newPassword">
+                <el-form-item label="新密�? prop="newPassword">
                   <el-input 
                     v-model="passwordData.newPassword" 
                     type="password" 
@@ -174,14 +174,14 @@ const rules: FormRules = {
     { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
   ],
   phone: [
-    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
+    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机�?, trigger: 'blur' }
   ]
 }
 
 // 密码验证规则
 const validateConfirmPassword = (rule: any, value: string, callback: any) => {
   if (value !== passwordData.newPassword) {
-    callback(new Error('两次输入的密码不一致'))
+    callback(new Error('两次输入的密码不一�?))
   } else {
     callback()
   }
@@ -189,11 +189,11 @@ const validateConfirmPassword = (rule: any, value: string, callback: any) => {
 
 const passwordRules: FormRules = {
   oldPassword: [
-    { required: true, message: '请输入当前密码', trigger: 'blur' }
+    { required: true, message: '请输入当前密�?, trigger: 'blur' }
   ],
   newPassword: [
     { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, message: '密码长度不能少于6位', trigger: 'blur' }
+    { min: 6, message: '密码长度不能少于6�?, trigger: 'blur' }
   ],
   confirmPassword: [
     { required: true, message: '请再次输入新密码', trigger: 'blur' },
@@ -205,14 +205,14 @@ const passwordRules: FormRules = {
 const fetchUserInfo = async () => {
   try {
     const res = await request.get('/auth/current-user')
-    if (res.data.code === 200) {
-      const data = res.data.data
+    if (res.code === 200) {
+      const data = res.data
       formData.username = data.username
       formData.email = data.email || ''
       formData.phone = data.phone || ''
     }
   } catch (error) {
-    // 使用本地存储的数据
+    // 使用本地存储的数�?
     formData.username = userStore.username
   }
 }

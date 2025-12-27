@@ -5,14 +5,17 @@
       <el-col :span="8">
         <el-card class="profile-card">
           <div class="profile-header">
-            <el-avatar :size="100" :src="userInfo.avatar">
+            <el-avatar :size="100" :src="avatarFullUrl">
               <el-icon><UserFilled /></el-icon>
             </el-avatar>
             <el-upload
               class="avatar-uploader"
-              action="http://localhost:8090/api/upload"
+              action="http://localhost:8080/api/upload/image"
+              :headers="uploadHeaders"
+              name="file"
               :show-file-list="false"
               :on-success="handleAvatarSuccess"
+              :on-error="handleAvatarError"
             >
               <el-button size="small" type="primary">更换头像</el-button>
             </el-upload>
@@ -47,7 +50,7 @@
             <span>快捷入口</span>
           </template>
           <div class="action-list">
-            <div class="action-item" @click="$router.push('/seeker/resume-manage')">
+            <div class="action-item" @click="$router.push('/seeker/resume')">
               <el-icon><Document /></el-icon>
               <span>我的简历</span>
               <el-icon class="arrow"><ArrowRight /></el-icon>
@@ -122,7 +125,7 @@
             <el-form-item label="工作年限" prop="workYears">
               <el-select v-model="form.workYears" placeholder="请选择工作年限">
                 <el-option label="应届生" value="应届生" />
-                <el-option label="1年以下" value="1年以下" />
+                <el-option label="1年以内" value="1年以内" />
                 <el-option label="1-3年" value="1-3年" />
                 <el-option label="3-5年" value="3-5年" />
                 <el-option label="5-10年" value="5-10年" />
@@ -177,13 +180,27 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { UserFilled, Document, Postcard, Search, ArrowRight } from '@element-plus/icons-vue'
-import axios from 'axios'
+import request from '@/utils/request'
 
 const formRef = ref<FormInstance>()
 const loading = ref(false)
+
+// 上传头像需要的 headers (携带 token)
+const uploadHeaders = computed(() => ({
+  Authorization: `Bearer ${localStorage.getItem('token')}`
+}))
+
+// 头像完整URL
+const avatarFullUrl = computed(() => {
+  if (!userInfo.avatar) return ''
+  // 如果已经是完整URL则直接返回
+  if (userInfo.avatar.startsWith('http')) return userInfo.avatar
+  // 否则拼接后端地址
+  return `http://localhost:8080${userInfo.avatar}`
+})
 
 // 用户基本信息
 const userInfo = reactive({
@@ -231,13 +248,32 @@ const rules: FormRules = {
 // 加载用户信息
 const loadUserInfo = async () => {
   try {
-    const userId = localStorage.getItem('userId')
-    const response = await axios.get(`http://localhost:8090/api/seeker/profile/${userId}`)
+    const response = await request.get('/seeker/profile')
     
-    if (response.data.code === 200) {
-      const data = response.data.data
-      Object.assign(userInfo, data)
-      Object.assign(form, data)
+    if (response.code === 200 && response.data) {
+      const data = response.data
+      // 更新用户信息显示
+      userInfo.realName = data.realName || ''
+      // 更新表单数据
+      form.realName = data.realName || ''
+      form.gender = data.gender || 1
+      form.birthDate = data.birthday || ''
+      form.phone = data.phone || ''
+      form.email = data.email || ''
+      form.education = data.education || ''
+      form.workYears = data.workYears || ''
+      form.jobStatus = data.jobStatus || 1
+      form.expectedCity = data.expectedCity ? data.expectedCity.split(',') : []
+      form.expectedSalary = data.expectedSalaryMin && data.expectedSalaryMax 
+        ? `${data.expectedSalaryMin}k-${data.expectedSalaryMax}k` 
+        : ''
+      form.advantage = data.selfIntroduction || ''
+    }
+    
+    // 加载用户头像
+    const userResponse = await request.get('/user/info')
+    if (userResponse.code === 200 && userResponse.data) {
+      userInfo.avatar = userResponse.data.avatar || ''
     }
   } catch (error) {
     console.error('加载用户信息失败:', error)
@@ -248,10 +284,10 @@ const loadUserInfo = async () => {
 const loadStats = async () => {
   try {
     const userId = localStorage.getItem('userId')
-    const response = await axios.get(`http://localhost:8090/api/seeker/stats/${userId}`)
+    const response = await request.get(`/seeker/stats/${userId}`)
     
-    if (response.data.code === 200) {
-      Object.assign(stats, response.data.data)
+    if (response.code === 200) {
+      Object.assign(stats, response.data)
     }
   } catch (error) {
     console.error('加载统计数据失败:', error)
@@ -259,11 +295,28 @@ const loadStats = async () => {
 }
 
 // 头像上传成功
-const handleAvatarSuccess = (response: any) => {
-  if (response.code === 200) {
-    userInfo.avatar = response.data.url
-    ElMessage.success('头像更新成功')
+const handleAvatarSuccess = async (response: any) => {
+  if (response.code === 200 && response.data) {
+    const avatarUrl = response.data.url
+    userInfo.avatar = avatarUrl
+    
+    // 更新用户头像到数据库
+    try {
+      await request.put('/user/info', { avatar: avatarUrl })
+      ElMessage.success('头像更新成功')
+    } catch (error) {
+      console.error('保存头像失败:', error)
+      ElMessage.warning('头像已上传，但保存失败')
+    }
+  } else {
+    ElMessage.error(response.message || '头像上传失败')
   }
+}
+
+// 头像上传失败
+const handleAvatarError = (error: any) => {
+  console.error('头像上传错误:', error)
+  ElMessage.error('头像上传失败，请重试')
 }
 
 // 提交表单
@@ -274,12 +327,52 @@ const handleSubmit = async () => {
     if (valid) {
       loading.value = true
       try {
-        const userId = localStorage.getItem('userId')
-        const response = await axios.put(`http://localhost:8090/api/seeker/profile/${userId}`, form)
+        // 解析期望薪资 - 支持多种格式: "20k", "10-15k", "10k-15k", "10000-15000"
+        let expectedSalaryMin: number | null = null
+        let expectedSalaryMax: number | null = null
+        if (form.expectedSalary) {
+          const salary = form.expectedSalary.trim()
+          // 格式1: 10k-15k 或 10-15k 或 10-15
+          const rangeMatch = salary.match(/(\d+)k?\s*-\s*(\d+)k?/i)
+          if (rangeMatch) {
+            expectedSalaryMin = parseFloat(rangeMatch[1])
+            expectedSalaryMax = parseFloat(rangeMatch[2])
+          } else {
+            // 格式2: 单个数字如 20k 或 20
+            const singleMatch = salary.match(/(\d+)k?/i)
+            if (singleMatch) {
+              expectedSalaryMin = parseFloat(singleMatch[1])
+              expectedSalaryMax = parseFloat(singleMatch[1])
+            }
+          }
+        }
         
-        if (response.data.code === 200) {
+        console.log('期望薪资:', form.expectedSalary, '解析结果:', expectedSalaryMin, expectedSalaryMax)
+        
+        const submitData = {
+          realName: form.realName,
+          gender: form.gender,
+          birthday: form.birthDate,
+          phone: form.phone,
+          email: form.email,
+          education: form.education,
+          workYears: form.workYears,
+          jobStatus: form.jobStatus,
+          expectedCity: Array.isArray(form.expectedCity) ? form.expectedCity.join(',') : form.expectedCity,
+          expectedSalaryMin: expectedSalaryMin,
+          expectedSalaryMax: expectedSalaryMax,
+          selfIntroduction: form.advantage
+        }
+        
+        console.log('提交数据:', submitData)
+        
+        const response = await request.put('/seeker/profile', submitData)
+        
+        if (response.code === 200) {
           ElMessage.success('保存成功')
           loadUserInfo()
+        } else {
+          ElMessage.error(response.message || '保存失败')
         }
       } catch (error) {
         console.error('保存失败:', error)
@@ -306,12 +399,46 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .personal-center {
+  max-width: 100%;
+  
+  // 覆盖 el-row 的 gutter
+  :deep(.el-row) {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  
+  :deep(.el-col) {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  
   .profile-card {
+    border-radius: 12px;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    
     .profile-header {
       text-align: center;
+      padding-top: 20px;
+      
+      :deep(.el-avatar) {
+        background-color: #1a1a2e;
+        border: 3px solid #67C23A;
+      }
       
       .avatar-uploader {
         margin-top: 16px;
+        
+        :deep(.el-button) {
+          background-color: #67C23A;
+          border-color: #67C23A;
+          color: #fff;
+          
+          &:hover {
+            background-color: #85CE61;
+            border-color: #85CE61;
+          }
+        }
       }
     }
     
@@ -322,7 +449,8 @@ onMounted(() => {
       h3 {
         margin: 0 0 8px 0;
         font-size: 20px;
-        color: #303133;
+        color: #1a1a2e;
+        font-weight: 600;
       }
       
       .username {
@@ -332,22 +460,27 @@ onMounted(() => {
       }
     }
     
+    :deep(.el-divider) {
+      margin: 20px 0;
+    }
+    
     .profile-stats {
       display: flex;
       justify-content: space-around;
+      padding: 10px 0;
       
       .stat-item {
         text-align: center;
         
         .stat-value {
-          font-size: 24px;
+          font-size: 28px;
           font-weight: bold;
-          color: #409eff;
+          color: #67C23A;
           margin-bottom: 8px;
         }
         
         .stat-label {
-          font-size: 14px;
+          font-size: 13px;
           color: #909399;
         }
       }
@@ -355,39 +488,117 @@ onMounted(() => {
   }
   
   .quick-actions {
+    border-radius: 12px;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    
+    :deep(.el-card__header) {
+      background-color: #fafafa;
+      border-bottom: 1px solid #ebeef5;
+      padding: 14px 20px;
+      font-weight: 600;
+      color: #1a1a2e;
+    }
+    
     .action-list {
       .action-item {
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 12px;
+        padding: 14px 12px;
         border-radius: 8px;
         cursor: pointer;
         transition: all 0.3s;
         
+        .el-icon {
+          font-size: 18px;
+          color: #67C23A;
+        }
+        
         &:hover {
-          background-color: #f5f7fa;
+          background-color: rgba(103, 194, 58, 0.08);
+          
+          span {
+            color: #67C23A;
+          }
         }
         
         &:not(:last-child) {
-          margin-bottom: 8px;
+          margin-bottom: 4px;
         }
         
         span {
           flex: 1;
           font-size: 14px;
           color: #606266;
+          transition: color 0.3s;
         }
         
         .arrow {
           color: #c0c4cc;
+          font-size: 14px;
         }
       }
     }
   }
   
+  // 右侧表单卡片
+  :deep(.el-card) {
+    border-radius: 12px;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    
+    .el-card__header {
+      background-color: #1a1a2e;
+      border-bottom: none;
+      padding: 16px 20px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 16px;
+      border-radius: 12px 12px 0 0;
+    }
+    
+    .el-card__body {
+      padding: 24px;
+    }
+  }
+  
   .info-form {
-    max-width: 600px;
+    max-width: 100%;
+    
+    :deep(.el-form-item__label) {
+      color: #1a1a2e;
+      font-weight: 500;
+    }
+    
+    :deep(.el-input__wrapper),
+    :deep(.el-textarea__inner) {
+      border-radius: 6px;
+    }
+    
+    :deep(.el-select) {
+      width: 100%;
+    }
+    
+    :deep(.el-button--primary) {
+      background-color: #67C23A;
+      border-color: #67C23A;
+      
+      &:hover {
+        background-color: #85CE61;
+        border-color: #85CE61;
+      }
+    }
+    
+    :deep(.el-button--default) {
+      border-color: #dcdfe6;
+      
+      &:hover {
+        color: #67C23A;
+        border-color: #67C23A;
+        background-color: rgba(103, 194, 58, 0.05);
+      }
+    }
   }
 }
 </style>

@@ -180,7 +180,7 @@ const interviewForm = reactive({
 // 加载投递列表
 const handleSearch = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/company/applications', {
+    const response = await axios.get('http://localhost:8080/api/company/applications', {
       params: {
         page: page.value,
         size: size.value,
@@ -201,7 +201,7 @@ const handleSearch = async () => {
 const viewResume = async (application: any) => {
   try {
     // 获取简历详情
-    const response = await axios.get(`http://localhost:8090/api/seeker/resumes/${application.resumeId}`)
+    const response = await axios.get(`http://localhost:8080/api/seeker/resumes/${application.resumeId}`)
     
     if (response.data.code === 200) {
       currentResume.value = response.data.data
@@ -236,7 +236,7 @@ const submitInterview = async () => {
   
   try {
     const response = await axios.post(
-      `http://localhost:8090/api/company/applications/${currentApplication.value.id}/interview`,
+      `http://localhost:8080/api/company/applications/${currentApplication.value.id}/interview`,
       interviewForm
     )
     
@@ -275,7 +275,7 @@ const handleStatusChange = async (application: any, command: string) => {
   
   try {
     const response = await axios.put(
-      `http://localhost:8090/api/company/applications/${application.id}/status`,
+      `http://localhost:8080/api/company/applications/${application.id}/status`,
       null,
       {
         params: { status, feedback }

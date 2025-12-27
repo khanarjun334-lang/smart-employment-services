@@ -35,6 +35,16 @@ public class JobSeekerDTO {
     private String idCard;
 
     /**
+     * 手机号（来自sys_user表）
+     */
+    private String phone;
+
+    /**
+     * 邮箱（来自sys_user表）
+     */
+    private String email;
+
+    /**
      * 学历
      */
     private String education;
@@ -57,7 +67,7 @@ public class JobSeekerDTO {
     /**
      * 工作年限
      */
-    private Integer workYears;
+    private String workYears;
 
     /**
      * 当前所在城市

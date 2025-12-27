@@ -179,7 +179,7 @@
           <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
           <template #tip>
             <div class="el-upload__tip">
-              只能上传 xlsx/xls 文件，
+              只能上传 xlsx/xls 文件。
               <el-button type="primary" link @click="handleDownloadTemplate">下载模板</el-button>
             </div>
           </template>
@@ -379,7 +379,6 @@ const handleStatusChange = async (row: Company) => {
 
 const handleExport = async () => {
   try {
-    // 如果有选中的数据，则导出选中的；否则根据搜索条件导出
     const exportParams = selectedIds.value.length > 0 
       ? { ids: selectedIds.value.join(',') }
       : { ...searchForm }

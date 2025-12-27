@@ -198,7 +198,7 @@ const handleLogin = async () => {
     if (valid) {
       loginLoading.value = true
       try {
-        const response = await axios.post('http://localhost:8090/api/auth/login', loginForm)
+        const response = await axios.post('http://localhost:8080/api/auth/login', loginForm)
         
         if (response.data.code === 200) {
           const { token, userId, username, userType } = response.data.data
@@ -250,7 +250,7 @@ const handleRegister = async () => {
     if (valid) {
       registerLoading.value = true
       try {
-        const response = await axios.post('http://localhost:8090/api/auth/register', {
+        const response = await axios.post('http://localhost:8080/api/auth/register', {
           username: registerForm.username,
           password: registerForm.password,
           email: registerForm.email,
@@ -283,15 +283,32 @@ const handleRegister = async () => {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background-color: #1a1a2e;
+  position: relative;
+}
+
+.login-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: 
+    radial-gradient(circle at 20% 80%, rgba(103, 194, 58, 0.15) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(103, 194, 58, 0.1) 0%, transparent 50%);
+  pointer-events: none;
 }
 
 .login-box {
   width: 450px;
   background: white;
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 40px;
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  position: relative;
+  z-index: 1;
+  border-top: 4px solid #67C23A;
 }
 
 .login-header {
@@ -301,14 +318,16 @@ const handleRegister = async () => {
 
 .login-header h1 {
   font-size: 28px;
-  color: #2C3E50;
+  color: #1a1a2e;
   margin-bottom: 10px;
+  font-weight: 600;
 }
 
 .login-header p {
   font-size: 14px;
   color: #67C23A;
   font-weight: 500;
+  letter-spacing: 1px;
 }
 
 .login-tabs {
@@ -322,15 +341,18 @@ const handleRegister = async () => {
 .login-button {
   width: 100%;
   margin-top: 10px;
+  height: 44px;
+  font-size: 16px;
 }
 
 .register-code-tips {
   margin-top: 8px;
   padding: 10px;
-  background: #f5f7fa;
-  border-radius: 4px;
+  background: rgba(103, 194, 58, 0.08);
+  border-radius: 6px;
   font-size: 12px;
   color: #606266;
+  border-left: 3px solid #67C23A;
 }
 
 .register-code-tips p {
@@ -340,6 +362,7 @@ const handleRegister = async () => {
 .register-code-tips p:first-child {
   font-weight: bold;
   margin-bottom: 6px;
+  color: #1a1a2e;
 }
 
 :deep(.el-tabs__item) {
@@ -353,5 +376,33 @@ const handleRegister = async () => {
 
 :deep(.el-tabs__active-bar) {
   background-color: #67C23A;
+}
+
+:deep(.el-input__wrapper) {
+  border-radius: 6px;
+}
+
+:deep(.el-input__wrapper:focus-within) {
+  box-shadow: 0 0 0 1px #67C23A inset !important;
+}
+
+:deep(.el-button--primary) {
+  background-color: #67C23A;
+  border-color: #67C23A;
+}
+
+:deep(.el-button--primary:hover) {
+  background-color: #85CE61;
+  border-color: #85CE61;
+}
+
+:deep(.el-button--success) {
+  background-color: #67C23A;
+  border-color: #67C23A;
+}
+
+:deep(.el-button--success:hover) {
+  background-color: #85CE61;
+  border-color: #85CE61;
 }
 </style>

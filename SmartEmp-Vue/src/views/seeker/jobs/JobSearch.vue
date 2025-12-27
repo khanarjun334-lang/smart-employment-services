@@ -178,7 +178,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
-import axios from 'axios'
+import request from '@/utils/request'
 
 // 搜索表单
 const searchForm = reactive({
@@ -210,16 +210,16 @@ const resumeList = ref<any[]>([])
 // 搜索职位
 const handleSearch = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/seeker/jobs', {
+    const response = await request.get('/seeker/jobs', {
       params: searchForm
     })
     
-    if (response.data.code === 200) {
-      jobList.value = response.data.data.records
-      total.value = response.data.data.total
+    if (response.code === 200) {
+      jobList.value = response.data.records
+      total.value = response.data.total
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '搜索失败')
+    ElMessage.error(error.message || '搜索失败')
   }
 }
 
@@ -240,14 +240,14 @@ const handleReset = () => {
 // 查看职位详情
 const viewJobDetail = async (id: number) => {
   try {
-    const response = await axios.get(`http://localhost:8090/api/seeker/jobs/${id}`)
+    const response = await request.get(`/seeker/jobs/${id}`)
     
-    if (response.data.code === 200) {
-      currentJob.value = response.data.data
+    if (response.code === 200) {
+      currentJob.value = response.data
       detailVisible.value = true
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '获取详情失败')
+    ElMessage.error(error.message || '获取详情失败')
   }
 }
 
@@ -257,15 +257,15 @@ const handleApply = async (job: any) => {
   
   // 加载简历列表
   try {
-    const response = await axios.get('http://localhost:8090/api/seeker/resumes', {
+    const response = await request.get('/seeker/resumes', {
       params: { page: 1, size: 100 }
     })
     
-    if (response.data.code === 200) {
-      resumeList.value = response.data.data.records
+    if (response.code === 200) {
+      resumeList.value = response.data.records
       
       if (resumeList.value.length === 0) {
-        ElMessageBox.confirm('您还没有简历,是否前往创建?', '提示', {
+        ElMessageBox.confirm('您还没有简历，是否前往创建?', '提示', {
           confirmButtonText: '去创建',
           cancelButtonText: '取消',
           type: 'warning'
@@ -275,7 +275,7 @@ const handleApply = async (job: any) => {
         return
       }
       
-      // 如果有默认简历,自动选中
+      // 如果有默认简历，自动选中
       const defaultResume = resumeList.value.find(r => r.isDefault === 1)
       if (defaultResume) {
         applyForm.resumeId = defaultResume.id
@@ -284,7 +284,7 @@ const handleApply = async (job: any) => {
       applyVisible.value = true
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '加载简历失败')
+    ElMessage.error(error.message || '加载简历失败')
   }
 }
 
@@ -296,15 +296,15 @@ const submitApply = async () => {
   }
   
   try {
-    const response = await axios.post('http://localhost:8090/api/seeker/applications', applyForm)
+    const response = await request.post('/seeker/applications', applyForm)
     
-    if (response.data.code === 200) {
+    if (response.code === 200) {
       ElMessage.success('投递成功')
       applyVisible.value = false
       detailVisible.value = false
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '投递失败')
+    ElMessage.error(error.message || '投递失败')
   }
 }
 

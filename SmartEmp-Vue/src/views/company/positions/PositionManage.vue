@@ -239,7 +239,7 @@ const rules = {
 // 加载职位列表
 const handleSearch = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/company/positions', {
+    const response = await axios.get('http://localhost:8080/api/company/positions', {
       params: {
         page: page.value,
         size: size.value,
@@ -268,7 +268,7 @@ const handleEdit = async (position: any) => {
   isEdit.value = true
   
   try {
-    const response = await axios.get(`http://localhost:8090/api/company/positions/${position.id}`)
+    const response = await axios.get(`http://localhost:8080/api/company/positions/${position.id}`)
     
     if (response.data.code === 200) {
       Object.assign(form, response.data.data)
@@ -286,9 +286,9 @@ const handleSubmit = async () => {
   try {
     let response
     if (isEdit.value) {
-      response = await axios.put(`http://localhost:8090/api/company/positions/${form.id}`, form)
+      response = await axios.put(`http://localhost:8080/api/company/positions/${form.id}`, form)
     } else {
-      response = await axios.post('http://localhost:8090/api/company/positions', form)
+      response = await axios.post('http://localhost:8080/api/company/positions', form)
     }
     
     if (response.data.code === 200) {
@@ -305,7 +305,7 @@ const handleSubmit = async () => {
 const handleChangeStatus = async (id: number, status: number) => {
   try {
     const response = await axios.put(
-      `http://localhost:8090/api/company/positions/${id}/status`,
+      `http://localhost:8080/api/company/positions/${id}/status`,
       null,
       { params: { status } }
     )
@@ -327,7 +327,7 @@ const handleDelete = (id: number) => {
     type: 'warning'
   }).then(async () => {
     try {
-      const response = await axios.delete(`http://localhost:8090/api/company/positions/${id}`)
+      const response = await axios.delete(`http://localhost:8080/api/company/positions/${id}`)
       
       if (response.data.code === 200) {
         ElMessage.success('删除成功')

@@ -58,7 +58,7 @@ export function batchDeletePermissions(ids: number[]) {
   })
 }
 
-// 批量修改权限状态
+// 批量修改权限状�?
 export function batchUpdatePermissionStatus(ids: number[], status: number) {
   return request<Result<void>>({
     url: '/admin/permissions/batch/status',

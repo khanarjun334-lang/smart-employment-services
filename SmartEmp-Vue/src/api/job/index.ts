@@ -55,7 +55,7 @@ export function batchDeletePositions(ids: number[]) {
   })
 }
 
-// 批量修改职位状态
+// 批量修改职位状�?
 export function batchUpdatePositionStatus(ids: number[], status: number) {
   return request<Result<void>>({
     url: '/admin/job-positions/batch/status',
@@ -150,7 +150,7 @@ export function batchDeleteCategories(ids: number[]) {
   })
 }
 
-// 批量修改分类状态
+// 批量修改分类状�?
 export function batchUpdateCategoryStatus(ids: number[], status: number) {
   return request<Result<void>>({
     url: '/admin/job-categories/batch/status',
@@ -192,9 +192,9 @@ export function downloadCategoryTemplate() {
   })
 }
 
-// ==================== 投递记录相关 API ====================
+// ==================== 投递记录相�?API ====================
 
-// 分页查询投递记录
+// 分页查询投递记�?
 export function getApplicationPage(params: PageQuery) {
   return request<Result<PageResult<JobApplication>>>({
     url: '/admin/job-applications',
@@ -203,7 +203,7 @@ export function getApplicationPage(params: PageQuery) {
   })
 }
 
-// 创建投递记录
+// 创建投递记�?
 export function createApplication(data: JobApplication) {
   return request<Result<void>>({
     url: '/admin/job-applications',
@@ -212,7 +212,7 @@ export function createApplication(data: JobApplication) {
   })
 }
 
-// 更新投递记录
+// 更新投递记�?
 export function updateApplication(id: number, data: JobApplication) {
   return request<Result<void>>({
     url: `/admin/job-applications/${id}`,
@@ -221,7 +221,7 @@ export function updateApplication(id: number, data: JobApplication) {
   })
 }
 
-// 删除投递记录
+// 删除投递记�?
 export function deleteApplication(id: number) {
   return request<Result<void>>({
     url: `/admin/job-applications/${id}`,
@@ -229,7 +229,7 @@ export function deleteApplication(id: number) {
   })
 }
 
-// 批量删除投递记录
+// 批量删除投递记�?
 export function batchDeleteApplications(ids: number[]) {
   return request<Result<void>>({
     url: '/admin/job-applications/batch',
@@ -238,7 +238,7 @@ export function batchDeleteApplications(ids: number[]) {
   })
 }
 
-// 批量修改投递状态
+// 批量修改投递状�?
 export function batchUpdateApplicationStatus(ids: number[], status: number) {
   return request<Result<void>>({
     url: '/admin/job-applications/batch/status',
@@ -247,7 +247,7 @@ export function batchUpdateApplicationStatus(ids: number[], status: number) {
   })
 }
 
-// 导出投递记录数据
+// 导出投递记录数�?
 export function exportApplications(params?: { jobId?: number; userId?: number; status?: number; ids?: string }) {
   return request({
     url: '/admin/job-applications/export',
@@ -257,7 +257,7 @@ export function exportApplications(params?: { jobId?: number; userId?: number; s
   })
 }
 
-// 导入投递记录数据
+// 导入投递记录数�?
 export function importApplications(file: File) {
   const formData = new FormData()
   formData.append('file', file)
@@ -271,7 +271,7 @@ export function importApplications(file: File) {
   })
 }
 
-// 下载投递记录导入模板
+// 下载投递记录导入模�?
 export function downloadApplicationTemplate() {
   return request({
     url: '/admin/job-applications/template',

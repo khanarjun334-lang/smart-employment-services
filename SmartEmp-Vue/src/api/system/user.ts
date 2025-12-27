@@ -63,7 +63,7 @@ export function batchDeleteUsers(ids: number[]) {
   })
 }
 
-// 批量修改用户状态
+// 批量修改用户状�?
 export function batchUpdateUserStatus(ids: number[], status: number) {
   return request<Result<void>>({
     url: '/admin/users/batch/status',

@@ -131,7 +131,7 @@ const companiesList = ref<any[]>([])
 // 搜索公司
 const handleSearch = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/seeker/companies', {
+    const response = await axios.get('http://localhost:8080/api/seeker/companies', {
       params: {
         page: page.value,
         size: pageSize.value,

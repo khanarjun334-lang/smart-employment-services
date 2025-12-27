@@ -413,8 +413,8 @@ const initTrendChart = () => {
 const fetchStatistics = async () => {
   try {
     const res = await request.get('/admin/statistics/overview')
-    if (res.data.code === 200) {
-      statistics.value = res.data.data
+    if (res.code === 200) {
+      statistics.value = res.data
     }
   } catch (error) {
     console.error('获取统计数据失败:', error)
@@ -460,6 +460,7 @@ onUnmounted(() => {
   trendChart?.dispose()
 })
 </script>
+
 
 <style scoped>
 .admin-dashboard {

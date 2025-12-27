@@ -5,6 +5,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
 /**
  * 文件上传配置
  */
@@ -19,8 +22,14 @@ public class FileUploadConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // 将相对路径转换为绝对路径
+        Path currentPath = Paths.get("").toAbsolutePath();
+        Path absoluteUploadPath = currentPath.resolve(uploadPath.replace("./", "")).normalize();
+        
         // 配置文件访问路径映射
         registry.addResourceHandler(accessPath)
-                .addResourceLocations("file:" + uploadPath);
+                .addResourceLocations("file:" + absoluteUploadPath.toString() + "/");
+        
+        System.out.println("静态资源映射: " + accessPath + " -> " + absoluteUploadPath.toString());
     }
 }

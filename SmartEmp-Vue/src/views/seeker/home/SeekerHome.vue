@@ -161,7 +161,7 @@ import {
   Monitor, ShoppingCart, TrendCharts, 
   Service, DataAnalysis, Management 
 } from '@element-plus/icons-vue'
-import axios from 'axios'
+import request from '@/utils/request'
 
 const router = useRouter()
 
@@ -176,21 +176,21 @@ const announcements = ref([
     id: 1,
     title: '春季校园招聘会',
     description: '百家名企齐聚，提供优质岗位，诚邀优秀毕业生加入',
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    background: '#1a1a2e',
     image: '/images/announcement1.png'
   },
   {
     id: 2,
     title: '互联网专场招聘',
     description: '前沿技术岗位，高薪诚聘技术精英',
-    background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+    background: '#1a1a2e',
     image: '/images/announcement2.png'
   },
   {
     id: 3,
     title: '名企实习生计划',
     description: '提供系统培训，助力职业发展',
-    background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+    background: '#1a1a2e',
     image: '/images/announcement3.png'
   }
 ])
@@ -275,11 +275,11 @@ const formatTime = (time: string) => {
 // 加载热门职位
 const loadHotJobs = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/seeker/jobs', {
+    const response = await request.get('/seeker/jobs', {
       params: { page: 1, size: 8, sortField: 'viewCount', sortOrder: 'desc' }
     })
-    if (response.data.code === 200) {
-      hotJobs.value = response.data.data.records
+    if (response.code === 200) {
+      hotJobs.value = response.data.records
     }
   } catch (error) {
     console.error('加载热门职位失败:', error)
@@ -289,11 +289,11 @@ const loadHotJobs = async () => {
 // 加载推荐公司
 const loadRecommendCompanies = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/seeker/companies', {
+    const response = await request.get('/seeker/companies', {
       params: { page: 1, size: 6 }
     })
-    if (response.data.code === 200) {
-      recommendCompanies.value = response.data.data.records
+    if (response.code === 200) {
+      recommendCompanies.value = response.data.records
     }
   } catch (error) {
     console.error('加载推荐公司失败:', error)
@@ -308,17 +308,21 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .seeker-home {
-  // 搜索区域
+  max-width: 1200px;
+  margin: 0 auto;
+  
+  // 搜索区域 - 黑绿配色，无渐变
   .search-section {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    padding: 60px 20px;
-    margin: -24px -20px 32px;
+    background-color: #1a1a2e;
+    padding: 60px 0;
+    margin: -24px 0 32px;
     border-radius: 0 0 16px 16px;
     
     .search-container {
-      max-width: 800px;
+      max-width: 100%;
       margin: 0 auto;
       text-align: center;
+      padding: 0 20px;
     }
     
     .search-title {
@@ -346,6 +350,8 @@ onMounted(() => {
       
       .search-btn {
         width: 120px;
+        background-color: #67C23A !important;
+        border-color: #67C23A !important;
       }
     }
     
@@ -363,20 +369,22 @@ onMounted(() => {
       
       .hot-tag {
         cursor: pointer;
-        background: rgba(255, 255, 255, 0.2);
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        color: white;
+        background: rgba(103, 194, 58, 0.2);
+        border: 1px solid rgba(103, 194, 58, 0.4);
+        color: #67C23A;
         
         &:hover {
-          background: rgba(255, 255, 255, 0.3);
+          background: rgba(103, 194, 58, 0.3);
+          color: #85CE61;
         }
       }
     }
   }
   
-  // 轮播区域
+  // 轮播区域 - 黑绿配色，无渐变
   .announcement-carousel {
-    margin-bottom: 48px;
+    max-width: 100%;
+    margin: 0 auto 48px;
     border-radius: 12px;
     overflow: hidden;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
@@ -388,6 +396,7 @@ onMounted(() => {
       justify-content: space-between;
       padding: 0 60px;
       color: white;
+      background-color: #1a1a2e;
       
       .carousel-content {
         flex: 1;
@@ -395,12 +404,19 @@ onMounted(() => {
         h3 {
           font-size: 28px;
           margin-bottom: 16px;
+          color: #67C23A;
         }
         
         p {
           font-size: 16px;
           margin-bottom: 24px;
           opacity: 0.9;
+          color: #B8C5D6;
+        }
+        
+        .el-button {
+          background-color: #67C23A !important;
+          border-color: #67C23A !important;
         }
       }
       
@@ -417,7 +433,8 @@ onMounted(() => {
   
   // 分类区域
   .category-section {
-    margin-bottom: 48px;
+    max-width: 100%;
+    margin: 0 auto 48px;
     
     .category-grid {
       display: grid;
@@ -435,13 +452,19 @@ onMounted(() => {
         
         &:hover {
           transform: translateY(-4px);
-          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+          box-shadow: 0 4px 16px rgba(103, 194, 58, 0.2);
+          border: 1px solid #67C23A;
+        }
+        
+        .el-icon {
+          color: #67C23A !important;
         }
         
         .category-name {
           font-size: 16px;
           font-weight: 500;
           margin: 12px 0 4px;
+          color: #303133;
         }
         
         .category-count {
@@ -454,7 +477,8 @@ onMounted(() => {
   
   // 职位区域
   .job-section {
-    margin-bottom: 48px;
+    max-width: 100%;
+    margin: 0 auto 48px;
     
     .job-grid {
       display: grid;
@@ -470,7 +494,8 @@ onMounted(() => {
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
         
         &:hover {
-          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+          box-shadow: 0 4px 16px rgba(103, 194, 58, 0.2);
+          border: 1px solid #67C23A;
         }
         
         .job-header {
@@ -487,7 +512,7 @@ onMounted(() => {
           
           .job-salary {
             font-size: 18px;
-            color: #f56c6c;
+            color: #67C23A;
             font-weight: bold;
           }
         }
@@ -541,6 +566,9 @@ onMounted(() => {
   
   // 公司区域
   .company-section {
+    max-width: 100%;
+    margin: 0 auto;
+    
     .company-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -557,7 +585,8 @@ onMounted(() => {
         
         &:hover {
           transform: translateY(-4px);
-          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+          box-shadow: 0 4px 16px rgba(103, 194, 58, 0.2);
+          border: 1px solid #67C23A;
         }
         
         .company-logo {
@@ -579,7 +608,7 @@ onMounted(() => {
         
         .company-jobs {
           font-size: 14px;
-          color: #409eff;
+          color: #67C23A;
         }
       }
     }
@@ -590,7 +619,7 @@ onMounted(() => {
     font-size: 24px;
     font-weight: 600;
     margin-bottom: 24px;
-    color: #303133;
+    color: #1a1a2e;
   }
   
   .section-header {
@@ -598,6 +627,10 @@ onMounted(() => {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 24px;
+    
+    .el-button {
+      color: #67C23A !important;
+    }
   }
 }
 

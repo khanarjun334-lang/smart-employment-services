@@ -131,7 +131,7 @@
         <el-form-item label="营业执照">
           <el-upload
             class="upload-demo"
-            action="http://localhost:8090/api/upload"
+            action="http://localhost:8080/api/upload"
             :on-success="handleUploadSuccess"
             :limit="1"
           >
@@ -190,7 +190,7 @@ const rules = {
 // 加载企业信息
 const loadCompanyInfo = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/company/profile')
+    const response = await axios.get('http://localhost:8080/api/company/profile')
     
     if (response.data.code === 200 && response.data.data) {
       Object.assign(companyInfo, response.data.data)
@@ -205,7 +205,7 @@ const handleSave = async () => {
   await formRef.value.validate()
   
   try {
-    const response = await axios.post('http://localhost:8090/api/company/profile', companyInfo)
+    const response = await axios.post('http://localhost:8080/api/company/profile', companyInfo)
     
     if (response.data.code === 200) {
       ElMessage.success('保存成功')
@@ -221,7 +221,7 @@ const handleSubmitVerify = async () => {
   await formRef.value.validate()
   
   try {
-    const response = await axios.post('http://localhost:8090/api/company/profile/verify')
+    const response = await axios.post('http://localhost:8080/api/company/profile/verify')
     
     if (response.data.code === 200) {
       ElMessage.success('认证提交成功,等待审核')

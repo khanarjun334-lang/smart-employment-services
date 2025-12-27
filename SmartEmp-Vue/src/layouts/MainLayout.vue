@@ -74,7 +74,7 @@
             <el-icon><Briefcase /></el-icon>
             <span>职位搜索</span>
           </el-menu-item>
-          <el-menu-item index="/seeker/resume-manage">
+          <el-menu-item index="/seeker/resume">
             <el-icon><Document /></el-icon>
             <span>我的简历</span>
           </el-menu-item>

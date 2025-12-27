@@ -66,7 +66,7 @@ const router = createRouter({
     {
       path: '/register',
       name: 'Register',
-      component: () => import('@/views/auth/Login.vue'), // 暂时复用登录页
+      component: () => import('@/views/auth/Login.vue'),
       meta: { title: '注册', requiresAuth: false }
     },
     
@@ -77,21 +77,18 @@ const router = createRouter({
       redirect: '/admin/dashboard',
       meta: { requiresAuth: true, allowedRoles: [UserType.ADMIN] },
       children: [
-        // 仪表盘
         {
           path: 'dashboard',
           name: 'AdminDashboard',
           component: () => import('@/views/admin/dashboard/index.vue'),
           meta: { title: '数据看板', allowedRoles: [UserType.ADMIN] }
         },
-        // 个人中心
         {
           path: 'profile',
           name: 'AdminProfile',
           component: () => import('@/views/admin/profile/index.vue'),
           meta: { title: '个人中心', allowedRoles: [UserType.ADMIN] }
         },
-        // 系统管理
         {
           path: 'system/user',
           name: 'SystemUser',
@@ -110,7 +107,6 @@ const router = createRouter({
           component: () => import('@/views/system/permission/index.vue'),
           meta: { title: '权限管理', allowedRoles: [UserType.ADMIN] }
         },
-        // 求职者管理
         {
           path: 'seeker/list',
           name: 'SeekerList',
@@ -123,14 +119,12 @@ const router = createRouter({
           component: () => import('@/views/seeker/resume/index.vue'),
           meta: { title: '简历管理', allowedRoles: [UserType.ADMIN] }
         },
-        // 企业管理
         {
           path: 'company/list',
           name: 'CompanyList',
           component: () => import('@/views/company/list/index.vue'),
           meta: { title: '企业列表', allowedRoles: [UserType.ADMIN] }
         },
-        // 职位管理
         {
           path: 'job/position',
           name: 'JobPosition',
@@ -149,7 +143,6 @@ const router = createRouter({
           component: () => import('@/views/job/application/index.vue'),
           meta: { title: '投递记录', allowedRoles: [UserType.ADMIN] }
         },
-        // 高校管理
         {
           path: 'university/list',
           name: 'UniversityList',
@@ -203,10 +196,16 @@ const router = createRouter({
           meta: { title: '个人中心', allowedRoles: [UserType.SEEKER] }
         },
         {
-          path: 'resume-manage',
+          path: 'resume',
           name: 'SeekerResumeManage',
           component: () => import('@/views/seeker/resume/ResumeManage.vue'),
           meta: { title: '我的简历', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'resume/edit/:id',
+          name: 'SeekerResumeEdit',
+          component: () => import('@/views/seeker/resume/ResumeEdit.vue'),
+          meta: { title: '编辑简历', allowedRoles: [UserType.SEEKER] }
         },
         {
           path: 'applications',
@@ -274,7 +273,7 @@ const router = createRouter({
     {
       path: '/:pathMatch(.*)*',
       name: 'NotFound',
-      component: () => import('@/views/auth/Login.vue'), // 暂时跳转登录页
+      component: () => import('@/views/auth/Login.vue'),
       meta: { title: '页面不存在', requiresAuth: false }
     }
   ]
@@ -294,7 +293,6 @@ router.beforeEach((to, from, next) => {
   
   // ========== 访问登录页面 ==========
   if (to.path === '/login' || to.path === '/register') {
-    // 如果已经登录，根据角色跳转到对应首页
     if (token && userType) {
       const homePath = getHomePathByUserType(userType)
       next(homePath)
@@ -321,7 +319,6 @@ router.beforeEach((to, from, next) => {
       
       ElMessage.error(`您是${roleName}，无权访问${targetRoles}页面`)
       
-      // 跳转到对应角色的首页
       const homePath = getHomePathByUserType(userType)
       next(homePath)
       return
@@ -332,10 +329,9 @@ router.beforeEach((to, from, next) => {
 })
 
 /**
- * 路由后置守卫 - 可用于统计、日志等
+ * 路由后置守卫
  */
 router.afterEach((to, from) => {
-  // 滚动到页面顶部
   window.scrollTo(0, 0)
 })
 

@@ -6,7 +6,7 @@ export interface SysUser {
   email?: string
   phone?: string
   avatar?: string
-  userType?: number // 1:求职者 2:企业 3:高校 4:管理员
+  userType?: number // 1:求职�?2:企业 3:高校 4:管理�?
   status?: number // 1:启用 0:禁用
   createTime?: string
   updateTime?: string

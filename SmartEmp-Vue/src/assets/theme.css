@@ -1,5 +1,5 @@
 /* 智慧就业平台主题色配置 - 黑绿配色 */
-/* 注意：禁止使用渐变色 */
+/* 注意：禁止使用渐变色，所有蓝色改为绿色 */
 
 /* ========== 主题色变量 ========== */
 :root {
@@ -20,7 +20,7 @@
   --theme-text-secondary: #909399;
   --theme-text-light: #B8C5D6;
   
-  /* Element Plus 主色覆盖 */
+  /* Element Plus 主色覆盖 - 全部改为绿色 */
   --el-color-primary: #67C23A;
   --el-color-primary-light-3: #85CE61;
   --el-color-primary-light-5: #95D475;
@@ -37,25 +37,469 @@
   --el-color-success-light-8: #C2E7B0;
   --el-color-success-light-9: #D1EDC4;
   --el-color-success-dark-2: #529B2E;
+  
+  /* Info色调整为深色系 */
+  --el-color-info: #2C3E50;
+  --el-color-info-light-3: #4A5568;
+  --el-color-info-light-5: #718096;
+  --el-color-info-light-7: #A0AEC0;
+  --el-color-info-light-8: #CBD5E0;
+  --el-color-info-light-9: #E2E8F0;
+  --el-color-info-dark-2: #1a1a2e;
 }
 
-/* ========== 按钮样式 ========== */
+/* ========== 强制覆盖所有蓝色为绿色 ========== */
+
+/* Radio 单选框 - 绿色 */
+.el-radio__input.is-checked .el-radio__inner {
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
+}
+
+.el-radio__input.is-checked + .el-radio__label {
+  color: #67C23A !important;
+}
+
+.el-radio__inner:hover {
+  border-color: #67C23A !important;
+}
+
+/* Switch 开关 - 绿色 */
+.el-switch.is-checked .el-switch__core {
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
+}
+
+/* Checkbox 复选框 - 绿色 */
+.el-checkbox__input.is-checked .el-checkbox__inner {
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
+}
+
+.el-checkbox__input.is-checked + .el-checkbox__label {
+  color: #67C23A !important;
+}
+
+.el-checkbox__inner:hover {
+  border-color: #67C23A !important;
+}
+
+.el-checkbox__input.is-indeterminate .el-checkbox__inner {
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
+}
+
+/* Input 输入框聚焦 - 绿色 */
+.el-input__wrapper:focus-within {
+  box-shadow: 0 0 0 1px #67C23A inset !important;
+}
+
+.el-input.is-focus .el-input__wrapper {
+  box-shadow: 0 0 0 1px #67C23A inset !important;
+}
+
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px #67C23A inset !important;
+}
+
+/* Select 选择器聚焦 - 绿色 */
+.el-select .el-input.is-focus .el-input__wrapper {
+  box-shadow: 0 0 0 1px #67C23A inset !important;
+}
+
+.el-select-dropdown__item.is-selected {
+  color: #67C23A !important;
+}
+
+.el-select-dropdown__item.is-hovering {
+  background-color: rgba(103, 194, 58, 0.1) !important;
+}
+
+/* Button Primary - 绿色 */
 .el-button--primary {
-  --el-button-bg-color: #67C23A;
-  --el-button-border-color: #67C23A;
-  --el-button-hover-bg-color: #85CE61;
-  --el-button-hover-border-color: #85CE61;
-  --el-button-active-bg-color: #529B2E;
-  --el-button-active-border-color: #529B2E;
+  --el-button-bg-color: #67C23A !important;
+  --el-button-border-color: #67C23A !important;
+  --el-button-hover-bg-color: #85CE61 !important;
+  --el-button-hover-border-color: #85CE61 !important;
+  --el-button-active-bg-color: #529B2E !important;
+  --el-button-active-border-color: #529B2E !important;
+  --el-button-text-color: #ffffff !important;
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
+  color: #ffffff !important;
 }
 
+.el-button--primary:hover,
+.el-button--primary:focus {
+  background-color: #85CE61 !important;
+  border-color: #85CE61 !important;
+  color: #ffffff !important;
+}
+
+.el-button--primary:active {
+  background-color: #529B2E !important;
+  border-color: #529B2E !important;
+  color: #ffffff !important;
+}
+
+.el-button--primary.is-plain {
+  color: #67C23A !important;
+  background-color: rgba(103, 194, 58, 0.1) !important;
+  border-color: #67C23A !important;
+}
+
+.el-button--primary.is-plain:hover,
+.el-button--primary.is-plain:focus {
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
+  color: #fff !important;
+}
+
+/* Button Primary 内部图标和文字 */
+.el-button--primary .el-icon,
+.el-button--primary span {
+  color: #ffffff !important;
+}
+
+/* Button Success - 绿色 */
 .el-button--success {
-  --el-button-bg-color: #67C23A;
-  --el-button-border-color: #67C23A;
-  --el-button-hover-bg-color: #85CE61;
-  --el-button-hover-border-color: #85CE61;
-  --el-button-active-bg-color: #529B2E;
-  --el-button-active-border-color: #529B2E;
+  --el-button-bg-color: #67C23A !important;
+  --el-button-border-color: #67C23A !important;
+  --el-button-hover-bg-color: #85CE61 !important;
+  --el-button-hover-border-color: #85CE61 !important;
+  --el-button-active-bg-color: #529B2E !important;
+  --el-button-active-border-color: #529B2E !important;
+  --el-button-text-color: #ffffff !important;
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
+  color: #ffffff !important;
+}
+
+.el-button--success:hover,
+.el-button--success:focus {
+  background-color: #85CE61 !important;
+  border-color: #85CE61 !important;
+  color: #ffffff !important;
+}
+
+.el-button--success .el-icon,
+.el-button--success span {
+  color: #ffffff !important;
+}
+
+/* Link Primary - 绿色 */
+.el-link--primary {
+  color: #67C23A !important;
+}
+
+.el-link--primary:hover {
+  color: #85CE61 !important;
+}
+
+/* Tag Primary - 绿色 */
+.el-tag--primary {
+  --el-tag-bg-color: rgba(103, 194, 58, 0.1) !important;
+  --el-tag-border-color: rgba(103, 194, 58, 0.2) !important;
+  --el-tag-text-color: #67C23A !important;
+  background-color: rgba(103, 194, 58, 0.1) !important;
+  border-color: rgba(103, 194, 58, 0.2) !important;
+  color: #67C23A !important;
+}
+
+/* Tag Success - 绿色 */
+.el-tag--success {
+  --el-tag-bg-color: #f0f9eb;
+  --el-tag-border-color: #e1f3d8;
+  --el-tag-text-color: #67C23A;
+}
+
+/* Pagination 分页 - 绿色 */
+.el-pagination.is-background .el-pager li:not(.is-disabled).is-active {
+  background-color: #67C23A !important;
+}
+
+.el-pagination.is-background .el-pager li:not(.is-disabled):hover {
+  color: #67C23A !important;
+}
+
+.el-pagination .el-pager li.is-active {
+  color: #67C23A !important;
+}
+
+/* Loading - 绿色 */
+.el-loading-spinner .path {
+  stroke: #67C23A !important;
+}
+
+.el-loading-spinner .el-loading-text {
+  color: #67C23A !important;
+}
+
+/* Progress - 绿色 */
+.el-progress-bar__inner {
+  background-color: #67C23A !important;
+}
+
+/* Slider - 绿色 */
+.el-slider__bar {
+  background-color: #67C23A !important;
+}
+
+.el-slider__button {
+  border-color: #67C23A !important;
+}
+
+.el-slider__button-wrapper:hover .el-slider__button,
+.el-slider__button-wrapper.hover .el-slider__button,
+.el-slider__button-wrapper.dragging .el-slider__button {
+  border-color: #67C23A !important;
+}
+
+/* InputNumber - 绿色 */
+.el-input-number__decrease:hover,
+.el-input-number__increase:hover {
+  color: #67C23A !important;
+}
+
+.el-input-number__decrease:hover:not(.is-disabled) ~ .el-input:not(.is-disabled) .el-input__wrapper,
+.el-input-number__increase:hover:not(.is-disabled) ~ .el-input:not(.is-disabled) .el-input__wrapper {
+  box-shadow: 0 0 0 1px #67C23A inset !important;
+}
+
+/* DatePicker - 绿色 */
+.el-date-picker__header-label:hover {
+  color: #67C23A !important;
+}
+
+.el-picker-panel__icon-btn:hover {
+  color: #67C23A !important;
+}
+
+.el-date-table td.current:not(.disabled) span {
+  background-color: #67C23A !important;
+}
+
+.el-date-table td.today span {
+  color: #67C23A !important;
+}
+
+.el-date-table td.available:hover span {
+  color: #67C23A !important;
+}
+
+.el-date-table td.in-range div,
+.el-date-table td.in-range div:hover {
+  background-color: rgba(103, 194, 58, 0.1) !important;
+}
+
+.el-date-table td.start-date span,
+.el-date-table td.end-date span {
+  background-color: #67C23A !important;
+}
+
+.el-month-table td.current:not(.disabled) .cell,
+.el-year-table td.current:not(.disabled) .cell {
+  color: #67C23A !important;
+}
+
+/* TimePicker - 绿色 */
+.el-time-panel__btn.confirm {
+  color: #67C23A !important;
+}
+
+.el-time-spinner__item.is-active:not(.is-disabled) {
+  color: #67C23A !important;
+}
+
+/* Cascader - 绿色 */
+.el-cascader-node.in-active-path,
+.el-cascader-node.is-selectable.in-checked-path,
+.el-cascader-node.is-active {
+  color: #67C23A !important;
+}
+
+/* Tree - 绿色 */
+.el-tree-node.is-current > .el-tree-node__content {
+  background-color: rgba(103, 194, 58, 0.1) !important;
+  color: #67C23A !important;
+}
+
+.el-tree-node__content:hover {
+  background-color: rgba(103, 194, 58, 0.05) !important;
+}
+
+/* Transfer - 绿色 */
+.el-transfer__button {
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
+}
+
+.el-transfer__button:hover {
+  background-color: #85CE61 !important;
+  border-color: #85CE61 !important;
+}
+
+.el-transfer-panel__item.el-checkbox .el-checkbox__input.is-checked .el-checkbox__inner {
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
+}
+
+.el-transfer-panel__header {
+  background-color: #fafafa;
+}
+
+/* Steps - 绿色 */
+.el-step__head.is-finish {
+  color: #67C23A !important;
+  border-color: #67C23A !important;
+}
+
+.el-step__title.is-finish {
+  color: #67C23A !important;
+}
+
+.el-step__head.is-process {
+  color: #67C23A !important;
+  border-color: #67C23A !important;
+}
+
+.el-step__title.is-process {
+  color: #67C23A !important;
+}
+
+.el-step__icon.is-text {
+  border-color: inherit !important;
+}
+
+.el-step__head.is-finish .el-step__icon.is-text {
+  background-color: #67C23A !important;
+  color: #fff !important;
+}
+
+/* Tabs - 绿色 */
+.el-tabs__item.is-active {
+  color: #67C23A !important;
+}
+
+.el-tabs__item:hover {
+  color: #67C23A !important;
+}
+
+.el-tabs__active-bar {
+  background-color: #67C23A !important;
+}
+
+/* Breadcrumb - 绿色 */
+.el-breadcrumb__inner a:hover,
+.el-breadcrumb__inner.is-link:hover {
+  color: #67C23A !important;
+}
+
+/* Timeline - 绿色 */
+.el-timeline-item__node--primary {
+  background-color: #67C23A !important;
+}
+
+/* Badge - 绿色 */
+.el-badge__content--primary {
+  background-color: #67C23A !important;
+}
+
+/* Rate - 绿色 */
+.el-rate__icon.is-active {
+  color: #67C23A !important;
+}
+
+/* Collapse - 绿色 */
+.el-collapse-item__header.is-active {
+  color: #67C23A !important;
+}
+
+/* Backtop - 绿色 */
+.el-backtop {
+  background-color: #67C23A !important;
+  color: #ffffff !important;
+}
+
+.el-backtop:hover {
+  background-color: #85CE61 !important;
+}
+
+/* Calendar - 绿色 */
+.el-calendar-table td.is-selected {
+  background-color: rgba(103, 194, 58, 0.1) !important;
+}
+
+.el-calendar-table td.is-today {
+  color: #67C23A !important;
+}
+
+/* Segmented - 绿色 */
+.el-segmented__item--selected {
+  background-color: #67C23A !important;
+  color: #ffffff !important;
+}
+
+/* Table 表格选中行 - 绿色 */
+.el-table__body tr.current-row > td.el-table__cell {
+  background-color: rgba(103, 194, 58, 0.1) !important;
+}
+
+/* Table 排序图标 - 绿色 */
+.el-table .ascending .sort-caret.ascending {
+  border-bottom-color: #67C23A !important;
+}
+
+.el-table .descending .sort-caret.descending {
+  border-top-color: #67C23A !important;
+}
+
+/* Upload - 绿色 */
+.el-upload-dragger:hover {
+  border-color: #67C23A !important;
+}
+
+.el-upload-dragger .el-icon--upload {
+  color: #67C23A !important;
+}
+
+.el-upload__text em {
+  color: #67C23A !important;
+}
+
+/* Message - 绿色 */
+.el-message--success {
+  --el-message-bg-color: #f0f9eb !important;
+  --el-message-border-color: #e1f3d8 !important;
+  --el-message-text-color: #67C23A !important;
+}
+
+.el-message--success .el-message__icon {
+  color: #67C23A !important;
+}
+
+/* Notification - 绿色 */
+.el-notification--success .el-notification__icon {
+  color: #67C23A !important;
+}
+
+/* Alert - 绿色 */
+.el-alert--success {
+  background-color: #f0f9eb !important;
+  border-color: #e1f3d8 !important;
+}
+
+.el-alert--success .el-alert__title {
+  color: #67C23A !important;
+}
+
+.el-alert--success .el-alert__icon {
+  color: #67C23A !important;
+}
+
+/* Result - 绿色 */
+.el-result--success .el-result__icon svg {
+  color: #67C23A !important;
 }
 
 /* ========== 菜单样式 ========== */
@@ -79,7 +523,6 @@
   overflow: hidden;
 }
 
-/* 弹窗头部 - 深色背景（纯色，无渐变） */
 .el-message-box__header {
   background-color: #1a1a2e;
   padding: 15px 20px;
@@ -90,12 +533,10 @@
   font-weight: 500;
 }
 
-/* 隐藏右上角关闭按钮 */
 .el-message-box__headerbtn {
   display: none !important;
 }
 
-/* 弹窗内容 */
 .el-message-box__content {
   padding: 25px 20px;
 }
@@ -104,33 +545,24 @@
   color: #303133;
 }
 
-/* 弹窗图标 - 使用绿色 */
 .el-message-box__status.el-icon {
   color: #67C23A !important;
 }
 
-/* 弹窗底部按钮 */
 .el-message-box__btns {
   padding: 10px 20px 20px;
 }
 
-/* 确定按钮 - 绿色 */
 .el-message-box__btns .el-button--primary {
-  background-color: #67C23A;
-  border-color: #67C23A;
+  background-color: #67C23A !important;
+  border-color: #67C23A !important;
 }
 
 .el-message-box__btns .el-button--primary:hover {
-  background-color: #85CE61;
-  border-color: #85CE61;
+  background-color: #85CE61 !important;
+  border-color: #85CE61 !important;
 }
 
-.el-message-box__btns .el-button--primary:active {
-  background-color: #529B2E;
-  border-color: #529B2E;
-}
-
-/* 取消按钮 - 深色边框 */
 .el-message-box__btns .el-button--default {
   border-color: #2C3E50;
   color: #2C3E50;
@@ -142,17 +574,6 @@
   background-color: rgba(103, 194, 58, 0.05);
 }
 
-/* ========== Message 消息提示样式 ========== */
-.el-message--success {
-  --el-message-bg-color: #f0f9eb;
-  --el-message-border-color: #e1f3d8;
-  --el-message-text-color: #67C23A;
-}
-
-.el-message--success .el-message__icon {
-  color: #67C23A;
-}
-
 /* ========== 表格样式 ========== */
 .el-table th.el-table__cell {
   background-color: #f5f7fa;
@@ -162,64 +583,7 @@
   background-color: #fafafa;
 }
 
-/* ========== 分页样式 ========== */
-.el-pagination.is-background .el-pager li:not(.is-disabled).is-active {
-  background-color: #67C23A;
-}
-
-.el-pagination.is-background .el-pager li:not(.is-disabled):hover {
-  color: #67C23A;
-}
-
-/* ========== 标签样式 ========== */
-.el-tag--success {
-  --el-tag-bg-color: #f0f9eb;
-  --el-tag-border-color: #e1f3d8;
-  --el-tag-text-color: #67C23A;
-}
-
-/* ========== 链接样式 ========== */
-.el-link--primary {
-  --el-link-text-color: #67C23A;
-  --el-link-hover-text-color: #85CE61;
-}
-
-/* ========== 开关样式 ========== */
-.el-switch.is-checked .el-switch__core {
-  background-color: #67C23A;
-  border-color: #67C23A;
-}
-
-/* ========== 复选框样式 ========== */
-.el-checkbox__input.is-checked .el-checkbox__inner {
-  background-color: #67C23A;
-  border-color: #67C23A;
-}
-
-.el-checkbox__input.is-checked + .el-checkbox__label {
-  color: #67C23A;
-}
-
-/* ========== 单选框样式 ========== */
-.el-radio__input.is-checked .el-radio__inner {
-  background-color: #67C23A;
-  border-color: #67C23A;
-}
-
-.el-radio__input.is-checked + .el-radio__label {
-  color: #67C23A;
-}
-
-/* ========== 输入框聚焦样式 ========== */
-.el-input__wrapper:focus-within {
-  box-shadow: 0 0 0 1px #67C23A inset !important;
-}
-
-.el-select .el-input.is-focus .el-input__wrapper {
-  box-shadow: 0 0 0 1px #67C23A inset !important;
-}
-
-/* ========== 下拉菜单样式 - 黑绿配色 ========== */
+/* ========== 下拉菜单样式 ========== */
 .el-dropdown-menu {
   border: 1px solid #e4e7ed;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
@@ -239,7 +603,6 @@
   color: #67C23A !important;
 }
 
-/* 下拉菜单图标颜色 */
 .el-dropdown-menu__item .el-icon {
   color: inherit;
 }
@@ -247,4 +610,154 @@
 /* ========== Popper 下拉箭头样式 ========== */
 .el-popper.is-light .el-popper__arrow::before {
   border-color: #e4e7ed;
+}
+
+/* ========== Dialog 对话框样式 ========== */
+.el-dialog {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.el-dialog__header {
+  background-color: #1a1a2e;
+  padding: 16px 20px;
+  margin-right: 0;
+}
+
+.el-dialog__title {
+  color: #ffffff !important;
+  font-weight: 500;
+  font-size: 16px;
+}
+
+.el-dialog__headerbtn {
+  top: 16px;
+  right: 16px;
+}
+
+.el-dialog__headerbtn .el-dialog__close {
+  color: #B8C5D6;
+}
+
+.el-dialog__headerbtn:hover .el-dialog__close {
+  color: #67C23A;
+}
+
+.el-dialog__body {
+  padding: 20px;
+}
+
+.el-dialog__footer {
+  padding: 12px 20px 20px;
+  border-top: 1px solid #ebeef5;
+}
+
+/* ========== Card 卡片样式 ========== */
+.el-card {
+  border-radius: 8px;
+  border: 1px solid #ebeef5;
+}
+
+.el-card__header {
+  background-color: #fafafa;
+  border-bottom: 1px solid #ebeef5;
+  padding: 12px 20px;
+}
+
+/* ========== Upload 上传组件样式 ========== */
+.el-upload-dragger {
+  border: 2px dashed #dcdfe6;
+  border-radius: 8px;
+  transition: border-color 0.3s;
+}
+
+/* ========== Form 表单样式 ========== */
+.el-form-item__label {
+  color: #303133;
+  font-weight: 500;
+}
+
+/* ========== Drawer 抽屉样式 ========== */
+.el-drawer__header {
+  background-color: #1a1a2e;
+  color: #ffffff;
+  margin-bottom: 0;
+  padding: 16px 20px;
+}
+
+.el-drawer__title {
+  color: #ffffff;
+}
+
+.el-drawer__close-btn {
+  color: #B8C5D6;
+}
+
+.el-drawer__close-btn:hover {
+  color: #67C23A;
+}
+
+/* ========== Descriptions 描述列表样式 ========== */
+.el-descriptions__label {
+  background-color: #fafafa;
+}
+
+/* ========== Empty 空状态样式 ========== */
+.el-empty__description {
+  color: #909399;
+}
+
+/* ========== Statistic 统计数值样式 ========== */
+.el-statistic__number {
+  color: #1a1a2e;
+}
+
+/* ========== Tooltip 文字提示样式 ========== */
+.el-tooltip__popper.is-dark {
+  background-color: #1a1a2e;
+}
+
+/* ========== Popover 弹出框样式 ========== */
+.el-popover.el-popper {
+  border-radius: 8px;
+}
+
+/* ========== Image 图片样式 ========== */
+.el-image-viewer__btn {
+  background-color: rgba(26, 26, 46, 0.8);
+}
+
+.el-image-viewer__btn:hover {
+  background-color: rgba(103, 194, 58, 0.8);
+}
+
+/* ========== Divider 分割线样式 ========== */
+.el-divider__text {
+  background-color: #ffffff;
+  color: #909399;
+}
+
+/* ========== Avatar 头像样式 ========== */
+.el-avatar--primary {
+  background-color: #67C23A;
+}
+
+/* ========== 全局滚动条样式 ========== */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background-color: #f5f7fa;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #c0c4cc;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #909399;
 }

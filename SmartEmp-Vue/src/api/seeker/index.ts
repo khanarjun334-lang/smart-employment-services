@@ -2,13 +2,13 @@ import request from '@/utils/request'
 import type { Result, PageResult, PageQuery } from '@/types/common'
 import type { JobSeeker, Resume } from '@/types/business'
 
-// 求职者查询参数类型
+// 求职者查询参数类�?
 export interface SeekerQuery extends PageQuery {
   realName?: string
   jobStatus?: number
 }
 
-// 求职者
+// 求职�?
 export function getSeekerPage(params: SeekerQuery) {
   return request<Result<PageResult<JobSeeker>>>({
     url: '/admin/job-seekers',
@@ -40,7 +40,7 @@ export function deleteSeeker(id: number) {
   })
 }
 
-// 批量删除求职者
+// 批量删除求职�?
 export function batchDeleteSeekers(ids: number[]) {
   return request<Result<void>>({
     url: '/admin/job-seekers/batch',
@@ -49,7 +49,7 @@ export function batchDeleteSeekers(ids: number[]) {
   })
 }
 
-// 批量修改求职者状态
+// 批量修改求职者状�?
 export function batchUpdateSeekerStatus(ids: number[], jobStatus: number) {
   return request<Result<void>>({
     url: '/admin/job-seekers/batch/status',
@@ -58,7 +58,7 @@ export function batchUpdateSeekerStatus(ids: number[], jobStatus: number) {
   })
 }
 
-// 导出求职者数据
+// 导出求职者数�?
 export function exportSeekers(params: SeekerQuery & { ids?: string }) {
   return request({
     url: '/admin/job-seekers/export',
@@ -68,7 +68,7 @@ export function exportSeekers(params: SeekerQuery & { ids?: string }) {
   })
 }
 
-// 导入求职者数据
+// 导入求职者数�?
 export function importSeekers(file: File) {
   const formData = new FormData()
   formData.append('file', file)
@@ -91,7 +91,7 @@ export function downloadSeekerTemplate() {
   })
 }
 
-// 简历
+// 简�?
 export function getResumePage(params: PageQuery & { resumeName?: string }) {
   return request<Result<PageResult<Resume>>>({
     url: '/admin/resumes',
@@ -123,7 +123,7 @@ export function deleteResume(id: number) {
   })
 }
 
-// 批量删除简历
+// 批量删除简�?
 export function batchDeleteResumes(ids: number[]) {
   return request<Result<void>>({
     url: '/admin/resumes/batch',
@@ -132,7 +132,7 @@ export function batchDeleteResumes(ids: number[]) {
   })
 }
 
-// 批量修改简历状态
+// 批量修改简历状�?
 export function batchUpdateResumeStatus(ids: number[], status: number) {
   return request<Result<void>>({
     url: '/admin/resumes/batch/status',
@@ -141,7 +141,7 @@ export function batchUpdateResumeStatus(ids: number[], status: number) {
   })
 }
 
-// 导出简历数据
+// 导出简历数�?
 export function exportResumes(params?: { resumeName?: string; userId?: number; status?: number; ids?: string }) {
   return request({
     url: '/admin/resumes/export',
@@ -151,7 +151,7 @@ export function exportResumes(params?: { resumeName?: string; userId?: number; s
   })
 }
 
-// 导入简历数据
+// 导入简历数�?
 export function importResumes(file: File) {
   const formData = new FormData()
   formData.append('file', file)
@@ -165,7 +165,7 @@ export function importResumes(file: File) {
   })
 }
 
-// 下载简历导入模板
+// 下载简历导入模�?
 export function downloadResumeTemplate() {
   return request({
     url: '/admin/resumes/template',

@@ -48,7 +48,7 @@ export function batchDeleteCompanies(ids: number[]) {
   })
 }
 
-// 批量修改企业状态
+// 批量修改企业状�?
 export function batchUpdateCompanyStatus(ids: number[], status: number) {
   return request<Result<void>>({
     url: '/admin/companies/batch/status',

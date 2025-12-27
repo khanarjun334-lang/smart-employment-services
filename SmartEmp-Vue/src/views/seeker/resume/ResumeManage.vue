@@ -1,379 +1,144 @@
 <template>
-  <div class="resume-manage-page">
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>我的简历</span>
-          <el-button type="primary" @click="handleCreate">创建简历</el-button>
-        </div>
-      </template>
-
-      <!-- 简历列表 -->
-      <div class="resume-list">
-        <el-card 
-          v-for="resume in resumeList" 
-          :key="resume.id"
-          class="resume-card"
-          shadow="hover"
-        >
-          <div class="resume-header">
-            <div class="resume-info">
-              <h3>
-                {{ resume.resumeName }}
-                <el-tag v-if="resume.isDefault === 1" type="success" size="small">默认</el-tag>
-              </h3>
-              <div class="resume-meta">
-                <span>完整度: {{ resume.completeness }}%</span>
-                <el-progress 
-                  :percentage="resume.completeness" 
-                  :stroke-width="6"
-                  :show-text="false"
-                  style="width: 100px; margin-left: 8px;"
-                />
-              </div>
-            </div>
-            
-            <div class="resume-actions">
-              <el-button type="primary" size="small" @click="handleEdit(resume)">编辑</el-button>
-              <el-button 
-                v-if="resume.isDefault !== 1" 
-                size="small" 
-                @click="handleSetDefault(resume.id)"
-              >
-                设为默认
-              </el-button>
-              <el-button 
-                type="danger" 
-                size="small" 
-                @click="handleDelete(resume.id)"
-              >
-                删除
-              </el-button>
-            </div>
-          </div>
-          
-          <el-divider />
-          
-          <div class="resume-stats">
-            <div class="stat-item">
-              <span class="label">浏览次数:</span>
-              <span class="value">{{ resume.viewCount }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="label">下载次数:</span>
-              <span class="value">{{ resume.downloadCount }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="label">更新时间:</span>
-              <span class="value">{{ formatTime(resume.updateTime) }}</span>
-            </div>
-          </div>
-        </el-card>
-        
-        <el-empty v-if="resumeList.length === 0" description="暂无简历,快去创建一份吧!" />
+  <div class="resume-page">
+    <!-- 页面头部 -->
+    <div class="page-header">
+      <div class="header-content">
+        <h2 class="page-title">我的简历</h2>
+        <p class="page-desc">管理您的简历，让HR更快找到您</p>
       </div>
-    </el-card>
+      <el-button type="primary" class="create-btn" @click="handleCreate">
+        <el-icon><Plus /></el-icon>
+        创建简历
+      </el-button>
+    </div>
 
-    <!-- 简历编辑对话框 -->
-    <el-dialog 
-      v-model="dialogVisible" 
-      :title="isEdit ? '编辑简历' : '创建简历'"
-      width="900px"
-      @closed="handleDialogClose"
-    >
-      <el-form :model="form" :rules="rules" ref="formRef" label-width="120px">
-        <el-tabs v-model="activeTab">
-          <!-- 基本信息 -->
-          <el-tab-pane label="基本信息" name="basic">
-            <el-form-item label="简历名称" prop="resumeName">
-              <el-input v-model="form.resumeName" placeholder="请输入简历名称" />
-            </el-form-item>
-            <el-form-item label="是否公开">
-              <el-switch v-model="form.isPublic" :active-value="1" :inactive-value="0" />
-            </el-form-item>
-          </el-tab-pane>
-
-          <!-- 工作经历 -->
-          <el-tab-pane label="工作经历" name="work">
-            <div v-for="(item, index) in form.workExperiences" :key="index" class="form-section">
-              <div class="section-header">
-                <span>工作经历 {{ index + 1 }}</span>
-                <el-button 
-                  type="danger" 
-                  size="small" 
-                  text
-                  @click="removeWorkExp(index)"
-                >
-                  删除
-                </el-button>
-              </div>
-              
-              <el-row :gutter="20">
-                <el-col :span="12">
-                  <el-form-item label="公司名称">
-                    <el-input v-model="item.companyName" />
-                  </el-form-item>
-                </el-col>
-                <el-col :span="12">
-                  <el-form-item label="职位">
-                    <el-input v-model="item.position" />
-                  </el-form-item>
-                </el-col>
-              </el-row>
-              
-              <el-row :gutter="20">
-                <el-col :span="12">
-                  <el-form-item label="开始时间">
-                    <el-date-picker 
-                      v-model="item.startDate" 
-                      type="date"
-                      placeholder="选择日期"
-                      style="width: 100%"
-                    />
-                  </el-form-item>
-                </el-col>
-                <el-col :span="12">
-                  <el-form-item label="结束时间">
-                    <el-date-picker 
-                      v-model="item.endDate" 
-                      type="date"
-                      placeholder="选择日期"
-                      :disabled="item.isCurrent === 1"
-                      style="width: 100%"
-                    />
-                    <el-checkbox v-model="item.isCurrent" :true-label="1" :false-label="0">
-                      至今
-                    </el-checkbox>
-                  </el-form-item>
-                </el-col>
-              </el-row>
-              
-              <el-form-item label="工作描述">
-                <el-input 
-                  v-model="item.description" 
-                  type="textarea" 
-                  :rows="3"
-                  placeholder="请描述您的工作内容和成就"
-                />
-              </el-form-item>
-              
-              <el-divider />
-            </div>
-            
-            <el-button @click="addWorkExp" style="width: 100%">
-              + 添加工作经历
-            </el-button>
-          </el-tab-pane>
-
-          <!-- 教育经历 -->
-          <el-tab-pane label="教育经历" name="education">
-            <div v-for="(item, index) in form.educations" :key="index" class="form-section">
-              <div class="section-header">
-                <span>教育经历 {{ index + 1 }}</span>
-                <el-button 
-                  type="danger" 
-                  size="small" 
-                  text
-                  @click="removeEducation(index)"
-                >
-                  删除
-                </el-button>
-              </div>
-              
-              <el-row :gutter="20">
-                <el-col :span="12">
-                  <el-form-item label="学校名称">
-                    <el-input v-model="item.schoolName" />
-                  </el-form-item>
-                </el-col>
-                <el-col :span="12">
-                  <el-form-item label="专业">
-                    <el-input v-model="item.major" />
-                  </el-form-item>
-                </el-col>
-              </el-row>
-              
-              <el-row :gutter="20">
-                <el-col :span="12">
-                  <el-form-item label="学历">
-                    <el-select v-model="item.degree" placeholder="请选择">
-                      <el-option label="大专" value="大专" />
-                      <el-option label="本科" value="本科" />
-                      <el-option label="硕士" value="硕士" />
-                      <el-option label="博士" value="博士" />
-                    </el-select>
-                  </el-form-item>
-                </el-col>
-              </el-row>
-              
-              <el-row :gutter="20">
-                <el-col :span="12">
-                  <el-form-item label="开始时间">
-                    <el-date-picker 
-                      v-model="item.startDate" 
-                      type="date"
-                      style="width: 100%"
-                    />
-                  </el-form-item>
-                </el-col>
-                <el-col :span="12">
-                  <el-form-item label="结束时间">
-                    <el-date-picker 
-                      v-model="item.endDate" 
-                      type="date"
-                      style="width: 100%"
-                    />
-                  </el-form-item>
-                </el-col>
-              </el-row>
-              
-              <el-divider />
-            </div>
-            
-            <el-button @click="addEducation" style="width: 100%">
-              + 添加教育经历
-            </el-button>
-          </el-tab-pane>
-
-          <!-- 技能特长 -->
-          <el-tab-pane label="技能特长" name="skills">
-            <div v-for="(item, index) in form.skills" :key="index" class="skill-item">
-              <el-input 
-                v-model="item.skillName" 
-                placeholder="技能名称"
-                style="width: 200px; margin-right: 12px;"
-              />
-              <el-select 
-                v-model="item.proficiency" 
-                placeholder="熟练度"
-                style="width: 120px; margin-right: 12px;"
-              >
-                <el-option label="了解" :value="1" />
-                <el-option label="熟悉" :value="2" />
-                <el-option label="精通" :value="3" />
-              </el-select>
-              <el-button 
-                type="danger" 
-                text
-                @click="removeSkill(index)"
-              >
-                删除
-              </el-button>
-            </div>
-            
-            <el-button @click="addSkill" style="width: 100%; margin-top: 12px;">
-              + 添加技能
-            </el-button>
-          </el-tab-pane>
-        </el-tabs>
-      </el-form>
+    <!-- 简历列表 -->
+    <div class="resume-list">
+      <div 
+        v-for="resume in resumeList" 
+        :key="resume.id"
+        class="resume-card"
+      >
+        <div class="card-header">
+          <div class="resume-title">
+            <el-icon class="resume-icon"><Document /></el-icon>
+            <span>{{ resume.resumeName }}</span>
+            <el-tag v-if="resume.isDefault === 1" type="success" size="small" class="default-tag">
+              默认
+            </el-tag>
+          </div>
+          <div class="resume-status">
+            <span class="completeness">
+              完整度 {{ resume.completeness || 0 }}%
+            </span>
+            <el-progress 
+              :percentage="resume.completeness || 0" 
+              :stroke-width="6"
+              :show-text="false"
+              color="#67C23A"
+              style="width: 80px;"
+            />
+          </div>
+        </div>
+        
+        <div class="card-stats">
+          <div class="stat-item">
+            <el-icon><View /></el-icon>
+            <span class="stat-label">浏览</span>
+            <span class="stat-value">{{ resume.viewCount || 0 }}</span>
+          </div>
+          <div class="stat-item">
+            <el-icon><Download /></el-icon>
+            <span class="stat-label">下载</span>
+            <span class="stat-value">{{ resume.downloadCount || 0 }}</span>
+          </div>
+          <div class="stat-item">
+            <el-icon><Clock /></el-icon>
+            <span class="stat-label">更新</span>
+            <span class="stat-value">{{ formatTime(resume.updateTime) }}</span>
+          </div>
+        </div>
+        
+        <div class="card-actions">
+          <el-button type="primary" @click="handleEdit(resume)">
+            <el-icon><Edit /></el-icon>
+            编辑
+          </el-button>
+          <el-button 
+            v-if="resume.isDefault !== 1" 
+            @click="handleSetDefault(resume.id)"
+          >
+            <el-icon><Star /></el-icon>
+            设为默认
+          </el-button>
+          <el-button 
+            type="danger" 
+            plain
+            @click="handleDelete(resume.id)"
+          >
+            <el-icon><Delete /></el-icon>
+            删除
+          </el-button>
+        </div>
+      </div>
       
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit">保存</el-button>
-      </template>
-    </el-dialog>
+      <!-- 空状态 -->
+      <div v-if="resumeList.length === 0" class="empty-state">
+        <el-icon class="empty-icon"><DocumentAdd /></el-icon>
+        <p class="empty-text">暂无简历</p>
+        <p class="empty-hint">创建一份简历，开启您的求职之旅</p>
+        <el-button type="primary" class="create-btn" @click="handleCreate">
+          <el-icon><Plus /></el-icon>
+          创建简历
+        </el-button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import axios from 'axios'
+import { 
+  Plus, Document, View, Download, Clock, Edit, Star, Delete, DocumentAdd 
+} from '@element-plus/icons-vue'
+import request from '@/utils/request'
 
+const router = useRouter()
 const resumeList = ref<any[]>([])
-const dialogVisible = ref(false)
-const isEdit = ref(false)
-const activeTab = ref('basic')
-const formRef = ref()
-
-const form = reactive({
-  id: 0,
-  resumeName: '',
-  isPublic: 1,
-  workExperiences: [] as any[],
-  educations: [] as any[],
-  skills: [] as any[]
-})
-
-const rules = {
-  resumeName: [{ required: true, message: '请输入简历名称', trigger: 'blur' }]
-}
 
 // 加载简历列表
 const loadResumeList = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/seeker/resumes', {
+    const response = await request.get('/seeker/resumes', {
       params: { page: 1, size: 100 }
     })
     
-    if (response.data.code === 200) {
-      resumeList.value = response.data.data.records
+    if (response.code === 200) {
+      resumeList.value = response.data?.records || []
     }
   } catch (error: any) {
     ElMessage.error(error.response?.data?.message || '加载失败')
   }
 }
 
-// 创建简历
+// 创建简历 - 跳转到新页面
 const handleCreate = () => {
-  isEdit.value = false
-  resetForm()
-  dialogVisible.value = true
+  router.push('/seeker/resume/edit/new')
 }
 
-// 编辑简历
-const handleEdit = async (resume: any) => {
-  isEdit.value = true
-  
-  try {
-    const response = await axios.get(`http://localhost:8090/api/seeker/resumes/${resume.id}`)
-    
-    if (response.data.code === 200) {
-      const data = response.data.data
-      Object.assign(form, {
-        id: data.id,
-        resumeName: data.resumeName,
-        isPublic: data.isPublic,
-        workExperiences: data.workExperiences || [],
-        educations: data.educations || [],
-        skills: data.skills || []
-      })
-      dialogVisible.value = true
-    }
-  } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '加载失败')
-  }
-}
-
-// 提交保存
-const handleSubmit = async () => {
-  await formRef.value.validate()
-  
-  try {
-    let response
-    if (isEdit.value) {
-      response = await axios.put(`http://localhost:8090/api/seeker/resumes/${form.id}`, form)
-    } else {
-      response = await axios.post('http://localhost:8090/api/seeker/resumes', form)
-    }
-    
-    if (response.data.code === 200) {
-      ElMessage.success(isEdit.value ? '更新成功' : '创建成功')
-      dialogVisible.value = false
-      loadResumeList()
-    }
-  } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '保存失败')
-  }
+// 编辑简历 - 跳转到编辑页面
+const handleEdit = (resume: any) => {
+  router.push(`/seeker/resume/edit/${resume.id}`)
 }
 
 // 设为默认
 const handleSetDefault = async (id: number) => {
   try {
-    const response = await axios.put(`http://localhost:8090/api/seeker/resumes/${id}/default`)
+    const response = await request.put(`/seeker/resumes/${id}/default`)
     
-    if (response.data.code === 200) {
+    if (response.code === 200) {
       ElMessage.success('设置成功')
       loadResumeList()
     }
@@ -384,15 +149,15 @@ const handleSetDefault = async (id: number) => {
 
 // 删除简历
 const handleDelete = (id: number) => {
-  ElMessageBox.confirm('确定要删除这份简历吗?', '提示', {
+  ElMessageBox.confirm('确定要删除这份简历吗？删除后无法恢复', '提示', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
   }).then(async () => {
     try {
-      const response = await axios.delete(`http://localhost:8090/api/seeker/resumes/${id}`)
+      const response = await request.delete(`/seeker/resumes/${id}`)
       
-      if (response.data.code === 200) {
+      if (response.code === 200) {
         ElMessage.success('删除成功')
         loadResumeList()
       }
@@ -402,71 +167,18 @@ const handleDelete = (id: number) => {
   })
 }
 
-// 工作经历操作
-const addWorkExp = () => {
-  form.workExperiences.push({
-    companyName: '',
-    position: '',
-    startDate: '',
-    endDate: '',
-    isCurrent: 0,
-    description: ''
-  })
-}
-
-const removeWorkExp = (index: number) => {
-  form.workExperiences.splice(index, 1)
-}
-
-// 教育经历操作
-const addEducation = () => {
-  form.educations.push({
-    schoolName: '',
-    major: '',
-    degree: '',
-    startDate: '',
-    endDate: ''
-  })
-}
-
-const removeEducation = (index: number) => {
-  form.educations.splice(index, 1)
-}
-
-// 技能操作
-const addSkill = () => {
-  form.skills.push({
-    skillName: '',
-    proficiency: 2
-  })
-}
-
-const removeSkill = (index: number) => {
-  form.skills.splice(index, 1)
-}
-
-// 重置表单
-const resetForm = () => {
-  Object.assign(form, {
-    id: 0,
-    resumeName: '',
-    isPublic: 1,
-    workExperiences: [],
-    educations: [],
-    skills: []
-  })
-}
-
-// 对话框关闭
-const handleDialogClose = () => {
-  resetForm()
-  activeTab.value = 'basic'
-}
-
 // 格式化时间
 const formatTime = (time: string) => {
   if (!time) return '-'
-  return new Date(time).toLocaleDateString()
+  const date = new Date(time)
+  const now = new Date()
+  const diff = now.getTime() - date.getTime()
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24))
+  
+  if (days === 0) return '今天'
+  if (days === 1) return '昨天'
+  if (days < 7) return `${days}天前`
+  return date.toLocaleDateString()
 }
 
 onMounted(() => {
@@ -475,82 +187,193 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-.resume-manage-page {
-  padding: 20px;
+.resume-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
   
-  .card-header {
+  // 页面头部
+  .page-header {
+    background: #1a1a2e;
+    padding: 40px;
+    border-radius: 12px;
+    margin-bottom: 24px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    
+    .header-content {
+      .page-title {
+        color: #fff;
+        font-size: 28px;
+        font-weight: 600;
+        margin: 0 0 8px 0;
+      }
+      
+      .page-desc {
+        color: #B8C5D6;
+        font-size: 14px;
+        margin: 0;
+      }
+    }
+    
+    .create-btn {
+      background: #67C23A !important;
+      border-color: #67C23A !important;
+      padding: 12px 24px;
+      font-size: 16px;
+      
+      &:hover {
+        background: #85CE61 !important;
+        border-color: #85CE61 !important;
+      }
+    }
   }
   
+  // 简历列表
   .resume-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 20px;
     
     .resume-card {
-      .resume-header {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+      transition: all 0.3s;
+      
+      &:hover {
+        box-shadow: 0 4px 20px rgba(103, 194, 58, 0.15);
+        border: 1px solid #67C23A;
+      }
+      
+      .card-header {
         display: flex;
         justify-content: space-between;
-        align-items: flex-start;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid #f0f0f0;
         
-        .resume-info {
-          flex: 1;
+        .resume-title {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 18px;
+          font-weight: 600;
+          color: #1a1a2e;
           
-          h3 {
-            margin: 0 0 12px 0;
-            font-size: 18px;
+          .resume-icon {
+            color: #67C23A;
+            font-size: 24px;
           }
           
-          .resume-meta {
-            display: flex;
-            align-items: center;
-            font-size: 14px;
-            color: #606266;
+          .default-tag {
+            margin-left: 8px;
           }
         }
         
-        .resume-actions {
+        .resume-status {
           display: flex;
+          align-items: center;
           gap: 8px;
+          
+          .completeness {
+            font-size: 12px;
+            color: #909399;
+          }
         }
       }
       
-      .resume-stats {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
+      .card-stats {
+        display: flex;
+        justify-content: space-around;
+        margin-bottom: 20px;
+        padding: 16px 0;
+        background: #f9fafb;
+        border-radius: 8px;
         
         .stat-item {
-          .label {
-            color: #909399;
-            font-size: 14px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 4px;
+          
+          .el-icon {
+            color: #67C23A;
+            font-size: 20px;
           }
           
-          .value {
-            margin-left: 8px;
-            font-weight: bold;
+          .stat-label {
+            font-size: 12px;
+            color: #909399;
+          }
+          
+          .stat-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a2e;
           }
         }
       }
+      
+      .card-actions {
+        display: flex;
+        gap: 12px;
+        
+        .el-button {
+          flex: 1;
+        }
+      }
     }
-  }
-  
-  .form-section {
-    margin-bottom: 24px;
     
-    .section-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-      font-weight: bold;
+    // 空状态
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 80px 20px;
+      background: #fff;
+      border-radius: 12px;
+      
+      .empty-icon {
+        font-size: 80px;
+        color: #dcdfe6;
+        margin-bottom: 20px;
+      }
+      
+      .empty-text {
+        font-size: 18px;
+        color: #606266;
+        margin: 0 0 8px 0;
+      }
+      
+      .empty-hint {
+        font-size: 14px;
+        color: #909399;
+        margin: 0 0 24px 0;
+      }
+      
+      .create-btn {
+        background: #67C23A !important;
+        border-color: #67C23A !important;
+      }
     }
   }
-  
-  .skill-item {
-    margin-bottom: 12px;
+}
+
+// 响应式
+@media (max-width: 768px) {
+  .resume-page {
+    .page-header {
+      flex-direction: column;
+      text-align: center;
+      gap: 20px;
+    }
+    
+    .resume-list {
+      grid-template-columns: 1fr;
+    }
   }
 }
 </style>

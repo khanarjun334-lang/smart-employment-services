@@ -141,7 +141,7 @@ const currentApplication = ref<any>(null)
 // 加载投递记录
 const handleSearch = async () => {
   try {
-    const response = await axios.get('http://localhost:8090/api/seeker/applications', {
+    const response = await axios.get('http://localhost:8080/api/seeker/applications', {
       params: {
         page: page.value,
         size: size.value,

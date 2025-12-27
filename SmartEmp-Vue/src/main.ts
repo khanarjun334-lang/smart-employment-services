@@ -12,7 +12,7 @@ import router from './router'
 
 const app = createApp(App)
 
-// 注册所有图标
+// 注册所有图�?
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component)
 }

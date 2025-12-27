@@ -103,7 +103,7 @@ const handleCommand = (command: string) => {
       router.push('/seeker/profile')
       break
     case 'resume':
-      router.push('/seeker/resume-manage')
+      router.push('/seeker/resume')
       break
     case 'applications':
       router.push('/seeker/applications')
@@ -153,9 +153,8 @@ const handleLogout = () => {
   z-index: 1000;
   
   .header-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 20px;
+    width: 100%;
+    padding: 0 40px;
     display: flex;
     align-items: center;
     justify-content: space-between;
