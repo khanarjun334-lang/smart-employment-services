@@ -58,4 +58,19 @@ public interface JobApplicationService extends IService<JobApplication> {
      * 求职者拒绝面试邀请
      */
     void rejectInterview(Long id, Long userId);
+    
+    /**
+     * 企业完成面试
+     */
+    void completeInterview(Long id, Long userId);
+    
+    /**
+     * 企业取消面试
+     */
+    void cancelInterview(Long id, Long userId, String reason);
+    
+    /**
+     * 求职者取消面试
+     */
+    void seekerCancelInterview(Long id, Long userId, String reason);
 }

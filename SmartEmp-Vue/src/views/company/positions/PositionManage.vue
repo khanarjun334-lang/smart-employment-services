@@ -23,6 +23,13 @@
             <option :value="2">已下架</option>
           </select>
         </div>
+        <div class="filter-item">
+          <span class="filter-label">分类</span>
+          <select v-model="categoryFilter" class="filter-select" @change="handleSearch">
+            <option :value="undefined">全部</option>
+            <option v-for="cat in categoryList" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+          </select>
+        </div>
         <button class="btn-search" @click="handleSearch">查询</button>
       </div>
 
@@ -42,6 +49,7 @@
           <thead>
             <tr>
               <th>职位名称</th>
+              <th>职位分类</th>
               <th>职位类型</th>
               <th>薪资</th>
               <th>城市</th>
@@ -55,6 +63,7 @@
           <tbody>
             <tr v-for="row in positionList" :key="row.id">
               <td class="job-name">{{ row.positionName || row.title }}</td>
+              <td>{{ getCategoryName(row.categoryId) }}</td>
               <td>
                 <span class="tag" :class="getJobTypeClass(row.positionType || row.jobType)">
                   {{ getJobTypeName(row.positionType || row.jobType) }}
@@ -122,6 +131,18 @@
           
           <div class="form-row">
             <div class="form-group">
+              <label class="required">职位分类</label>
+              <select v-model="form.categoryId" class="form-select">
+                <option :value="undefined">请选择分类</option>
+                <template v-for="cat in categoryTree" :key="cat.id">
+                  <option :value="cat.id" class="category-parent">{{ cat.name }}</option>
+                  <option v-for="child in cat.children" :key="child.id" :value="child.id">
+                    &nbsp;&nbsp;└ {{ child.name }}
+                  </option>
+                </template>
+              </select>
+            </div>
+            <div class="form-group">
               <label class="required">职位类型</label>
               <select v-model="form.positionType" class="form-select">
                 <option :value="1">全职</option>
@@ -129,13 +150,13 @@
                 <option :value="3">实习</option>
               </select>
             </div>
+          </div>
+          
+          <div class="form-row">
             <div class="form-group">
               <label>招聘人数</label>
               <input v-model.number="form.recruiterCount" type="number" min="1" class="form-input" />
             </div>
-          </div>
-          
-          <div class="form-row">
             <div class="form-group">
               <label>学历要求</label>
               <select v-model="form.education" class="form-select">
@@ -146,6 +167,9 @@
                 <option value="博士">博士</option>
               </select>
             </div>
+          </div>
+          
+          <div class="form-row">
             <div class="form-group">
               <label>经验要求</label>
               <select v-model="form.workYears" class="form-select">
@@ -157,11 +181,10 @@
                 <option value="5年以上">5年以上</option>
               </select>
             </div>
-          </div>
-          
-          <div class="form-group">
-            <label>薪资范围</label>
-            <input v-model="form.salaryRange" type="text" class="form-input" placeholder="例如: 8k-12k" />
+            <div class="form-group">
+              <label>薪资范围</label>
+              <input v-model="form.salaryRange" type="text" class="form-input" placeholder="例如: 8k-12k" />
+            </div>
           </div>
           
           <div class="form-row">
@@ -210,10 +233,16 @@ import { cityOptions } from '@/utils/dict'
 
 const positionList = ref<any[]>([])
 const statusFilter = ref<number | undefined>(undefined)
+const categoryFilter = ref<number | undefined>(undefined)
 const page = ref(1)
 const size = ref(10)
 const total = ref(0)
 const loading = ref(false)
+
+// 职位分类
+const categoryList = ref<any[]>([])
+const categoryTree = ref<any[]>([])
+const categoryMap = ref<Record<number, string>>({})
 
 // 企业信息（用于预填充）
 const companyInfo = ref<any>(null)
@@ -238,6 +267,7 @@ const isEdit = ref(false)
 const form = reactive({
   id: 0,
   positionName: '',
+  categoryId: undefined as number | undefined,
   positionType: 1,
   education: '',
   workYears: '',
@@ -279,6 +309,10 @@ const getStatusClass = (status: number) => {
   return classes[status] || ''
 }
 
+const getCategoryName = (categoryId: number) => {
+  return categoryMap.value[categoryId] || '-'
+}
+
 const formatSalary = (row: any) => {
   // 优先使用 salaryMin/salaryMax 格式化为 k 格式
   if (row.salaryMin && row.salaryMax) {
@@ -295,11 +329,41 @@ const formatTime = (time: string) => {
   return new Date(time).toLocaleDateString()
 }
 
+// 加载职位分类
+const loadCategories = async () => {
+  try {
+    // 获取树形结构
+    const treeRes = await request.get('/public/job-categories/tree')
+    if (treeRes.code === 200) {
+      categoryTree.value = treeRes.data || []
+    }
+    
+    // 获取平铺列表用于筛选和映射
+    const listRes = await request.get('/public/job-categories/list')
+    if (listRes.code === 200) {
+      categoryList.value = listRes.data || []
+      // 构建ID到名称的映射
+      const map: Record<number, string> = {}
+      categoryList.value.forEach((cat: any) => {
+        map[cat.id] = cat.name
+      })
+      categoryMap.value = map
+    }
+  } catch (error) {
+    console.error('加载分类失败', error)
+  }
+}
+
 const handleSearch = async () => {
   loading.value = true
   try {
     const res = await request.get('/company/positions', {
-      params: { page: page.value, size: size.value, status: statusFilter.value }
+      params: { 
+        page: page.value, 
+        size: size.value, 
+        status: statusFilter.value,
+        categoryId: categoryFilter.value
+      }
     })
     if (res.code === 200) {
       positionList.value = res.data.records || []
@@ -344,6 +408,10 @@ const handleEdit = async (position: any) => {
 const handleSubmit = async () => {
   if (!form.positionName) {
     showToast('请输入职位名称', 'warning')
+    return
+  }
+  if (!form.categoryId) {
+    showToast('请选择职位分类', 'warning')
     return
   }
   if (!form.jobDescription) {
@@ -397,7 +465,7 @@ const handleDelete = async (id: number) => {
 
 const resetForm = () => {
   Object.assign(form, {
-    id: 0, positionName: '', positionType: 1, education: '', workYears: '',
+    id: 0, positionName: '', categoryId: undefined, positionType: 1, education: '', workYears: '',
     salaryRange: '', city: '', workAddress: '', recruiterCount: 1,
     jobDescription: '', jobRequirements: '', welfare: ''
   })
@@ -416,6 +484,7 @@ const loadCompanyInfo = async () => {
 }
 
 onMounted(() => {
+  loadCategories()
   handleSearch()
   loadCompanyInfo()
 })

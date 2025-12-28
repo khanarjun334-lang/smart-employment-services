@@ -75,9 +75,10 @@
                 <button class="btn-reject" @click="handleReject(item)">婉拒</button>
               </template>
               
-              <!-- 已接受状态显示沟通按钮 -->
+              <!-- 已接受状态显示沟通和取消按钮 -->
               <template v-else-if="item.interviewStatus === 2">
                 <button class="btn-chat" @click="handleChat(item)">💬 联系HR</button>
+                <button class="btn-cancel" @click="openCancelModal(item)">取消面试</button>
               </template>
               
               <!-- 其他状态显示查看详情 -->
@@ -160,6 +161,33 @@
     <div v-if="toastVisible" class="toast" :class="'toast-' + toastType">
       {{ toastMessage }}
     </div>
+
+    <!-- 取消面试弹窗 -->
+    <div v-if="cancelVisible" class="modal-overlay" @click.self="cancelVisible = false">
+      <div class="modal-content cancel-modal">
+        <div class="modal-header cancel-header">
+          <h2>❌ 取消面试</h2>
+          <button class="close-btn" @click="cancelVisible = false">✕</button>
+        </div>
+        
+        <div v-if="currentInterview" class="modal-body">
+          <div class="interview-info-banner warning">
+            <span class="job-name">{{ currentInterview.jobTitle }}</span>
+            <span class="company-name-tag">{{ currentInterview.companyName }}</span>
+          </div>
+          
+          <div class="form-group">
+            <label><span class="required">*</span> 取消原因</label>
+            <textarea v-model="cancelReason" class="form-textarea" rows="4" placeholder="请填写取消面试的原因，将通知企业HR"></textarea>
+          </div>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn-secondary" @click="cancelVisible = false">返回</button>
+          <button class="btn-danger" @click="submitCancelInterview">确认取消</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -189,6 +217,10 @@ const loading = ref(false)
 
 const detailVisible = ref(false)
 const currentInterview = ref<any>(null)
+
+// 取消面试弹窗
+const cancelVisible = ref(false)
+const cancelReason = ref('')
 
 const toastVisible = ref(false)
 const toastMessage = ref('')
@@ -252,6 +284,8 @@ const handleSearch = async () => {
     if (res.code === 200) {
       interviewList.value = res.data.records || []
       total.value = res.data.total || 0
+      // 调试：打印数据检查companyUserId
+      console.log('面试邀约数据:', interviewList.value)
     }
   } catch (error) {
     console.error('加载失败', error)
@@ -302,6 +336,29 @@ const handleReject = async (item: any) => {
 }
 
 const handleChat = async (item: any) => {
+  console.log('handleChat item:', item)
+  
+  // 检查是否有企业用户ID
+  if (!item.companyUserId) {
+    // 尝试通过companyId获取企业用户ID（使用正确的API路径）
+    if (item.companyId) {
+      try {
+        const companyRes = await request.get(`/seeker/companies/${item.companyId}`)
+        if (companyRes.code === 200 && companyRes.data?.userId) {
+          item.companyUserId = companyRes.data.userId
+        }
+      } catch (e) {
+        console.error('获取企业信息失败:', e)
+      }
+    }
+    
+    if (!item.companyUserId) {
+      showToast('无法获取企业联系方式，请稍后重试', 'error')
+      console.error('缺少companyUserId:', item)
+      return
+    }
+  }
+  
   try {
     // 获取企业的userId来创建会话
     const res = await seekerChatApi.createOrGetSession(item.companyUserId, item.jobId)
@@ -311,6 +368,7 @@ const handleChat = async (item: any) => {
       showToast(res.message || '创建会话失败', 'error')
     }
   } catch (error) {
+    console.error('创建会话失败:', error)
     showToast('创建会话失败', 'error')
   }
 }
@@ -324,6 +382,36 @@ const handleChatFromDetail = () => {
   if (currentInterview.value) {
     detailVisible.value = false
     handleChat(currentInterview.value)
+  }
+}
+
+// 打开取消面试弹窗
+const openCancelModal = (item: any) => {
+  currentInterview.value = item
+  cancelReason.value = ''
+  cancelVisible.value = true
+}
+
+// 提交取消面试
+const submitCancelInterview = async () => {
+  if (!cancelReason.value.trim()) {
+    showToast('请填写取消原因', 'warning')
+    return
+  }
+  
+  try {
+    const res = await request.put(`/seeker/applications/interviews/${currentInterview.value.id}/cancel`, null, {
+      params: { reason: cancelReason.value }
+    })
+    if (res.code === 200) {
+      showToast('面试已取消，已通知企业', 'success')
+      cancelVisible.value = false
+      handleSearch()
+    } else {
+      showToast(res.message || '操作失败', 'error')
+    }
+  } catch (error) {
+    showToast('操作失败', 'error')
   }
 }
 
@@ -571,6 +659,20 @@ onMounted(() => handleSearch())
   }
 }
 
+.btn-cancel {
+  padding: 8px 20px;
+  background: #fff;
+  border: 1px solid #f56c6c;
+  border-radius: 6px;
+  color: #f56c6c;
+  font-size: 14px;
+  cursor: pointer;
+  
+  &:hover {
+    background: #fef0f0;
+  }
+}
+
 .status-tag {
   padding: 4px 10px;
   border-radius: 12px;
@@ -738,5 +840,113 @@ onMounted(() => handleSearch())
   &.toast-success { background: #f0f9eb; color: #67c23a; border: 1px solid #e1f3d8; }
   &.toast-error { background: #fef0f0; color: #f56c6c; border: 1px solid #fde2e2; }
   &.toast-warning { background: #fdf6ec; color: #e6a23c; border: 1px solid #faecd8; }
+}
+
+/* 取消面试弹窗样式 */
+.cancel-modal {
+  max-width: 480px;
+}
+
+.cancel-header {
+  background: #f56c6c !important;
+  border-radius: 12px 12px 0 0;
+  
+  h2 {
+    color: #fff !important;
+  }
+  
+  .close-btn {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #fff !important;
+    
+    &:hover {
+      background: rgba(255, 255, 255, 0.3) !important;
+    }
+  }
+}
+
+.interview-info-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #f0f9eb, #e8f5e0);
+  border-radius: 8px;
+  margin-bottom: 24px;
+  border: 1px solid #e1f3d8;
+  
+  &.warning {
+    background: linear-gradient(135deg, #fef0f0, #fde2e2);
+    border: 1px solid #fbc4c4;
+  }
+  
+  .job-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1a1a2e;
+  }
+  
+  .company-name-tag {
+    font-size: 14px;
+    color: #f56c6c;
+    font-weight: 500;
+  }
+}
+
+.form-group {
+  margin-bottom: 20px;
+  
+  label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: #606266;
+    
+    .required {
+      color: #f56c6c;
+      margin-right: 4px;
+    }
+  }
+}
+
+.form-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #303133;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 80px;
+  transition: all 0.2s;
+  
+  &:hover {
+    border-color: #c0c4cc;
+  }
+  
+  &:focus {
+    outline: none;
+    border-color: #67c23a;
+    box-shadow: 0 0 0 3px rgba(103, 194, 58, 0.1);
+  }
+  
+  &::placeholder {
+    color: #c0c4cc;
+  }
+}
+
+.btn-danger {
+  padding: 10px 24px;
+  background: #f56c6c;
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  
+  &:hover {
+    background: #f78989;
+  }
 }
 </style>

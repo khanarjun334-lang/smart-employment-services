@@ -114,4 +114,26 @@ public class JobApplicationCompanyController {
         ResumeDTO resumeDTO = resumeService.getResumeDetailForCompany(application.getResumeId());
         return Result.success(resumeDTO);
     }
+    
+    /**
+     * 完成面试
+     */
+    @ApiOperation("完成面试")
+    @PutMapping("/{id}/interview/complete")
+    public Result<String> completeInterview(@PathVariable Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        jobApplicationService.completeInterview(id, userId);
+        return Result.success("面试已标记为完成");
+    }
+    
+    /**
+     * 取消面试
+     */
+    @ApiOperation("取消面试")
+    @PutMapping("/{id}/interview/cancel")
+    public Result<String> cancelInterview(@PathVariable Long id, @RequestParam(required = false) String reason) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        jobApplicationService.cancelInterview(id, userId, reason);
+        return Result.success("面试已取消");
+    }
 }

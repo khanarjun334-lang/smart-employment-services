@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.niit.hht.common.exception.BusinessException;
+import com.niit.hht.modules.chat.entity.ChatSession;
+import com.niit.hht.modules.chat.service.ChatMessageService;
+import com.niit.hht.modules.chat.service.ChatSessionService;
 import com.niit.hht.modules.company.entity.Company;
 import com.niit.hht.modules.company.mapper.CompanyMapper;
 import com.niit.hht.modules.job.dto.JobApplicationDTO;
@@ -35,6 +38,8 @@ public class JobApplicationServiceImpl extends ServiceImpl<JobApplicationMapper,
     private final CompanyMapper companyMapper;
     private final JobSeekerMapper jobSeekerMapper;
     private final JobPositionService jobPositionService;
+    private final ChatMessageService chatMessageService;
+    private final ChatSessionService chatSessionService;
 
     /**
      * 投递简历
@@ -370,5 +375,157 @@ public class JobApplicationServiceImpl extends ServiceImpl<JobApplicationMapper,
         
         application.setInterviewStatus(3);  // 已拒绝
         this.updateById(application);
+    }
+    
+    /**
+     * 企业完成面试
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void completeInterview(Long id, Long userId) {
+        JobApplication application = this.getById(id);
+        if (application == null) {
+            throw new BusinessException("投递记录不存在");
+        }
+        
+        // 验证权限：只有企业可以操作
+        Company company = companyMapper.selectOne(
+                new LambdaQueryWrapper<Company>()
+                        .eq(Company::getUserId, userId)
+        );
+        
+        if (company == null || !company.getId().equals(application.getCompanyId())) {
+            throw new BusinessException("无权限操作");
+        }
+        
+        // 验证状态：只有已接受的面试才能标记为完成
+        if (application.getInterviewStatus() == null || application.getInterviewStatus() != 2) {
+            throw new BusinessException("只有已接受的面试才能标记为完成");
+        }
+        
+        application.setInterviewStatus(4);  // 已完成
+        this.updateById(application);
+    }
+    
+    /**
+     * 企业取消面试
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancelInterview(Long id, Long userId, String reason) {
+        JobApplication application = this.getById(id);
+        if (application == null) {
+            throw new BusinessException("投递记录不存在");
+        }
+        
+        // 验证权限：只有企业可以操作
+        Company company = companyMapper.selectOne(
+                new LambdaQueryWrapper<Company>()
+                        .eq(Company::getUserId, userId)
+        );
+        
+        if (company == null || !company.getId().equals(application.getCompanyId())) {
+            throw new BusinessException("无权限操作");
+        }
+        
+        // 验证状态：待确认或已接受的面试才能取消
+        if (application.getInterviewStatus() == null || 
+            (application.getInterviewStatus() != 1 && application.getInterviewStatus() != 2)) {
+            throw new BusinessException("该面试状态不允许取消");
+        }
+        
+        application.setInterviewStatus(5);  // 已取消
+        this.updateById(application);
+        
+        // 获取职位信息
+        JobPosition position = jobPositionMapper.selectById(application.getJobId());
+        String jobTitle = position != null ? position.getTitle() : "未知职位";
+        
+        // 发送聊天消息通知求职者
+        String message = String.format("【面试取消通知】\n职位：%s\n企业已取消面试邀请。\n取消原因：%s", 
+                jobTitle, reason != null ? reason : "未说明");
+        sendInterviewNotification(userId, application.getUserId(), application.getJobId(), message);
+    }
+    
+    /**
+     * 求职者取消面试
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void seekerCancelInterview(Long id, Long userId, String reason) {
+        JobApplication application = this.getById(id);
+        if (application == null) {
+            throw new BusinessException("投递记录不存在");
+        }
+        
+        // 验证权限：只能操作自己的投递记录
+        if (!application.getUserId().equals(userId)) {
+            throw new BusinessException("无权限操作");
+        }
+        
+        // 验证状态：待确认或已接受的面试才能取消
+        if (application.getInterviewStatus() == null || 
+            (application.getInterviewStatus() != 1 && application.getInterviewStatus() != 2)) {
+            throw new BusinessException("该面试状态不允许取消");
+        }
+        
+        application.setInterviewStatus(5);  // 已取消
+        this.updateById(application);
+        
+        // 获取企业用户ID
+        Company company = companyMapper.selectById(application.getCompanyId());
+        if (company == null) {
+            return;
+        }
+        
+        // 获取职位信息
+        JobPosition position = jobPositionMapper.selectById(application.getJobId());
+        String jobTitle = position != null ? position.getTitle() : "未知职位";
+        
+        // 获取求职者姓名
+        JobSeeker seeker = jobSeekerMapper.selectOne(
+                new LambdaQueryWrapper<JobSeeker>()
+                        .eq(JobSeeker::getUserId, userId)
+        );
+        String seekerName = seeker != null ? seeker.getRealName() : "求职者";
+        
+        // 发送聊天消息通知企业
+        String message = String.format("【面试取消通知】\n职位：%s\n求职者 %s 已取消面试。\n取消原因：%s", 
+                jobTitle, seekerName, reason != null ? reason : "未说明");
+        sendInterviewNotification(userId, company.getUserId(), application.getJobId(), message);
+    }
+    
+    /**
+     * 发送面试相关通知消息
+     */
+    private void sendInterviewNotification(Long senderId, Long receiverId, Long jobId, String message) {
+        try {
+            // 查找或创建会话
+            ChatSession session = chatSessionService.lambdaQuery()
+                    .and(w -> w
+                            .eq(ChatSession::getUserIdA, Math.min(senderId, receiverId))
+                            .eq(ChatSession::getUserIdB, Math.max(senderId, receiverId))
+                    )
+                    .one();
+            
+            if (session == null) {
+                // 创建新会话
+                session = new ChatSession();
+                session.setUserIdA(Math.min(senderId, receiverId));
+                session.setUserIdB(Math.max(senderId, receiverId));
+                session.setJobId(jobId);
+                session.setSessionType(1);
+                session.setStatus(1);
+                session.setUnreadCountA(0);
+                session.setUnreadCountB(0);
+                chatSessionService.save(session);
+            }
+            
+            // 发送消息
+            chatMessageService.sendMessage(session.getId(), senderId, receiverId, message, 1, null);
+        } catch (Exception e) {
+            // 消息发送失败不影响主流程
+            e.printStackTrace();
+        }
     }
 }

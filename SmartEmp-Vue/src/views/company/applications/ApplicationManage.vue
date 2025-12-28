@@ -45,8 +45,8 @@
               <td>{{ row.seekerName }}</td>
               <td>{{ row.resumeName }}</td>
               <td>
-                <span class="status-tag" :class="getStatusClass(row.status)">
-                  {{ getStatusName(row.status) }}
+                <span class="status-tag" :class="getStatusClass(row.status, row.interviewStatus)">
+                  {{ getStatusName(row.status, row.interviewStatus) }}
                 </span>
               </td>
               <td>{{ formatTime(row.applyTime) }}</td>
@@ -58,12 +58,23 @@
                   class="action-btn warning" 
                   @click="inviteInterview(row)"
                 >邀请面试</button>
+                <!-- 面试状态为已接受时，显示完成面试按钮 -->
+                <button 
+                  v-if="row.status === 3 && row.interviewStatus === 2"
+                  class="action-btn info" 
+                  @click="handleCompleteInterview(row)"
+                >✓ 完成面试</button>
                 <div class="dropdown">
                   <button class="action-btn more">更多 ▾</button>
                   <div class="dropdown-menu">
                     <button @click="handleStatusChange(row, 'suitable')">标记为合适</button>
                     <button @click="handleStatusChange(row, 'unsuitable')">不合适</button>
                     <button @click="handleStatusChange(row, 'hired')">标记为已录用</button>
+                    <!-- 面试状态为待确认或已接受时，可以取消面试 -->
+                    <button 
+                      v-if="row.status === 3 && (row.interviewStatus === 1 || row.interviewStatus === 2)"
+                      @click="handleCancelInterview(row)"
+                    >取消面试</button>
                   </div>
                 </div>
               </td>
@@ -188,6 +199,33 @@
         </div>
       </div>
     </div>
+
+    <!-- 取消面试弹窗 -->
+    <div v-if="cancelVisible" class="modal-overlay" @click.self="cancelVisible = false">
+      <div class="modal-content cancel-modal">
+        <div class="modal-header">
+          <h2>❌ 取消面试</h2>
+          <button class="close-btn" @click="cancelVisible = false">✕</button>
+        </div>
+        
+        <div class="modal-body">
+          <div class="interview-info-banner warning">
+            <span class="job-name">{{ currentApplication?.jobTitle }}</span>
+            <span class="seeker-name">求职者：{{ currentApplication?.seekerName }}</span>
+          </div>
+          
+          <div class="form-group">
+            <label><span class="required">*</span> 取消原因</label>
+            <textarea v-model="cancelReason" class="form-textarea" rows="4" placeholder="请填写取消面试的原因，将通知求职者"></textarea>
+          </div>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn-secondary" @click="cancelVisible = false">返回</button>
+          <button class="btn-danger" @click="submitCancelInterview">确认取消</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -226,6 +264,10 @@ const interviewForm = reactive({
   interviewRemark: ''
 })
 
+// 取消面试弹窗
+const cancelVisible = ref(false)
+const cancelReason = ref('')
+
 const totalPages = computed(() => Math.ceil(total.value / size.value))
 const displayPages = computed(() => {
   const pages: number[] = []
@@ -235,12 +277,34 @@ const displayPages = computed(() => {
   return pages
 })
 
-const getStatusName = (status: number) => {
+const getStatusName = (status: number, interviewStatus?: number) => {
+  // 如果是已邀请状态，显示面试状态详情
+  if (status === 3 && interviewStatus !== undefined && interviewStatus !== null) {
+    const interviewNames: Record<number, string> = { 
+      1: '待确认', 
+      2: '已接受', 
+      3: '已拒绝', 
+      4: '已完成', 
+      5: '已取消' 
+    }
+    return interviewNames[interviewStatus] || '已邀请'
+  }
   const names: Record<number, string> = { 1: '待处理', 2: '已查看', 3: '已邀请', 4: '不合适', 5: '已录用' }
   return names[status] || '-'
 }
 
-const getStatusClass = (status: number) => {
+const getStatusClass = (status: number, interviewStatus?: number) => {
+  // 如果是已邀请状态，根据面试状态显示不同颜色
+  if (status === 3 && interviewStatus !== undefined && interviewStatus !== null) {
+    const interviewClasses: Record<number, string> = { 
+      1: 'status-warning',   // 待确认 - 黄色
+      2: 'status-success',   // 已接受 - 绿色
+      3: 'status-danger',    // 已拒绝 - 红色
+      4: 'status-info',      // 已完成 - 蓝色
+      5: 'status-default'    // 已取消 - 灰色
+    }
+    return interviewClasses[interviewStatus] || 'status-success'
+  }
   const classes: Record<number, string> = { 1: 'status-warning', 2: 'status-primary', 3: 'status-success', 4: 'status-info', 5: 'status-success' }
   return classes[status] || ''
 }
@@ -365,6 +429,53 @@ const handleChat = async (application: any) => {
     }
   } catch (error) {
     alert('创建会话失败')
+  }
+}
+
+// 完成面试
+const handleCompleteInterview = async (application: any) => {
+  if (!confirm('确定要将此面试标记为已完成吗？')) return
+  
+  try {
+    const res = await request.put(`/company/applications/${application.id}/interview/complete`)
+    if (res.code === 200) {
+      alert('面试已标记为完成')
+      handleSearch()
+    } else {
+      alert(res.message || '操作失败')
+    }
+  } catch (error) {
+    alert('操作失败')
+  }
+}
+
+// 取消面试
+const handleCancelInterview = async (application: any) => {
+  currentApplication.value = application
+  cancelReason.value = ''
+  cancelVisible.value = true
+}
+
+// 提交取消面试
+const submitCancelInterview = async () => {
+  if (!cancelReason.value.trim()) {
+    alert('请填写取消原因')
+    return
+  }
+  
+  try {
+    const res = await request.put(`/company/applications/${currentApplication.value.id}/interview/cancel`, null, {
+      params: { reason: cancelReason.value }
+    })
+    if (res.code === 200) {
+      alert('面试已取消，已通知求职者')
+      cancelVisible.value = false
+      handleSearch()
+    } else {
+      alert(res.message || '操作失败')
+    }
+  } catch (error) {
+    alert('操作失败')
   }
 }
 
@@ -493,6 +604,8 @@ onMounted(() => handleSearch())
   &.status-primary { background: #ecf5ff; color: #409eff; }
   &.status-success { background: #f0f9eb; color: #67c23a; }
   &.status-info { background: #f4f4f5; color: #909399; }
+  &.status-danger { background: #fef0f0; color: #f56c6c; }
+  &.status-default { background: #f4f4f5; color: #909399; }
 }
 
 .actions {
@@ -512,6 +625,7 @@ onMounted(() => handleSearch())
   &.primary { color: #409eff; &:hover { background: #ecf5ff; } }
   &.success { color: #67c23a; &:hover { background: #f0f9eb; } }
   &.warning { color: #e6a23c; &:hover { background: #fdf6ec; } }
+  &.info { color: #409eff; &:hover { background: #ecf5ff; } }
   &.more { color: #909399; &:hover { background: #f5f5f5; } }
 }
 
@@ -876,6 +990,44 @@ onMounted(() => handleSearch())
   }
 }
 
+/* 取消面试弹窗样式 */
+.cancel-modal {
+  max-width: 480px;
+  
+  .modal-header {
+    background: linear-gradient(135deg, #f56c6c, #c45656);
+    border-radius: 12px 12px 0 0;
+    
+    h2 {
+      color: #fff;
+    }
+    
+    .close-btn {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      
+      &:hover {
+        background: rgba(255, 255, 255, 0.3);
+      }
+    }
+  }
+}
+
+.btn-danger {
+  padding: 10px 24px;
+  background: linear-gradient(135deg, #f56c6c, #c45656);
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(245, 108, 108, 0.4);
+  }
+}
+
 .interview-info-banner {
   display: flex;
   justify-content: space-between;
@@ -885,6 +1037,11 @@ onMounted(() => handleSearch())
   border-radius: 8px;
   margin-bottom: 24px;
   border: 1px solid #e1f3d8;
+  
+  &.warning {
+    background: linear-gradient(135deg, #fef0f0, #fde2e2);
+    border: 1px solid #fbc4c4;
+  }
   
   .job-name {
     font-size: 15px;

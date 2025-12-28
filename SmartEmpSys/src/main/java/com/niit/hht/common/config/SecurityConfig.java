@@ -70,6 +70,8 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             .authorizeRequests()
                 // 允许访问登录注册接口
                 .antMatchers("/api/auth/**").permitAll()
+                // 允许访问公开接口
+                .antMatchers("/api/public/**").permitAll()
                 // 允许访问 Swagger
                 .antMatchers("/doc.html", "/swagger-ui/**", "/swagger-resources/**", "/v2/api-docs", "/v3/api-docs", "/webjars/**").permitAll()
                 // 允许访问上传文件

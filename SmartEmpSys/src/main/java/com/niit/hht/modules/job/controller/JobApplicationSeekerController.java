@@ -94,4 +94,15 @@ public class JobApplicationSeekerController {
         jobApplicationService.rejectInterview(id, userId);
         return Result.success("已拒绝面试邀请");
     }
+    
+    /**
+     * 取消面试（求职者端）
+     */
+    @ApiOperation("取消面试")
+    @PutMapping("/interviews/{id}/cancel")
+    public Result<String> cancelInterview(@PathVariable Long id, @RequestParam(required = false) String reason) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        jobApplicationService.seekerCancelInterview(id, userId, reason);
+        return Result.success("面试已取消");
+    }
 }
