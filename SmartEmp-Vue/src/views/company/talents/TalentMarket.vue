@@ -189,13 +189,15 @@
           <div v-if="currentResume.skills?.length" class="resume-section">
             <h4>🛠 技能特长</h4>
             <div class="skills-list">
-              <span 
+              <div 
                 v-for="skill in currentResume.skills" 
                 :key="skill.id"
-                class="skill-tag"
+                class="skill-item"
               >
-                {{ skill.skillName }}
-              </span>
+                <span class="skill-tag">{{ skill.skillName }}</span>
+                <span v-if="skill.level" class="skill-level">{{ skill.level }}</span>
+                <p v-if="skill.description" class="skill-desc">{{ skill.description }}</p>
+              </div>
             </div>
           </div>
         </div>
@@ -891,7 +893,14 @@ onMounted(() => handleSearch())
 
 .skills-list {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skill-item {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -901,6 +910,23 @@ onMounted(() => handleSearch())
   color: #67c23a;
   border-radius: 16px;
   font-size: 13px;
+}
+
+.skill-level {
+  padding: 4px 10px;
+  background: #e6f7ff;
+  color: #1890ff;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.skill-desc {
+  width: 100%;
+  margin: 4px 0 0 0;
+  padding-left: 14px;
+  color: #666;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 @media (max-width: 768px) {
