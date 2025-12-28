@@ -141,6 +141,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '@/utils/request'
+import { cityOptions } from '@/utils/dict'
 
 const router = useRouter()
 
@@ -167,8 +168,6 @@ const scaleOptions = [
   { label: '500-999人', value: '500-999人' },
   { label: '1000人以上', value: '1000人以上' }
 ]
-
-const cityOptions = ['北京', '上海', '广州', '深圳', '杭州', '成都', '武汉', '南京', '西安', '苏州', '天津', '重庆', '长沙', '郑州', '青岛', '大连', '厦门', '宁波', '东莞', '佛山', '合肥', '福州', '济南', '沈阳', '哈尔滨', '长春', '昆明', '南宁', '贵阳', '海口', '珠海', '无锡', '常州', '温州']
 
 const page = ref(1)
 const pageSize = ref(10)

@@ -1,5 +1,13 @@
 <template>
   <div class="profile-page">
+    <!-- Toast 提示 -->
+    <transition name="toast">
+      <div v-if="toast.show" class="toast-message" :class="toast.type">
+        <span class="toast-icon">{{ toast.type === 'success' ? '✓' : toast.type === 'error' ? '✕' : '!' }}</span>
+        {{ toast.message }}
+      </div>
+    </transition>
+
     <div class="page-card">
       <div class="card-header">
         <h2>企业信息</h2>
@@ -62,45 +70,24 @@
                   <label>所在城市</label>
                   <select v-model="companyInfo.city">
                     <option value="">请选择</option>
-                    <option value="北京">北京</option>
-                    <option value="上海">上海</option>
-                    <option value="广州">广州</option>
-                    <option value="深圳">深圳</option>
-                    <option value="杭州">杭州</option>
-                    <option value="成都">成都</option>
-                    <option value="武汉">武汉</option>
-                    <option value="南京">南京</option>
-                    <option value="西安">西安</option>
-                    <option value="苏州">苏州</option>
-                    <option value="天津">天津</option>
-                    <option value="重庆">重庆</option>
-                    <option value="长沙">长沙</option>
-                    <option value="郑州">郑州</option>
-                    <option value="青岛">青岛</option>
-                    <option value="大连">大连</option>
-                    <option value="厦门">厦门</option>
-                    <option value="宁波">宁波</option>
-                    <option value="东莞">东莞</option>
-                    <option value="佛山">佛山</option>
-                    <option value="合肥">合肥</option>
-                    <option value="福州">福州</option>
-                    <option value="济南">济南</option>
-                    <option value="沈阳">沈阳</option>
-                    <option value="哈尔滨">哈尔滨</option>
-                    <option value="长春">长春</option>
-                    <option value="昆明">昆明</option>
-                    <option value="南宁">南宁</option>
-                    <option value="贵阳">贵阳</option>
-                    <option value="海口">海口</option>
-                    <option value="珠海">珠海</option>
-                    <option value="无锡">无锡</option>
-                    <option value="常州">常州</option>
-                    <option value="温州">温州</option>
+                    <option v-for="city in cityOptions" :key="city" :value="city">{{ city }}</option>
                   </select>
                 </div>
                 <div class="form-group">
                   <label>企业地址</label>
                   <input v-model="companyInfo.address" type="text" placeholder="请输入详细地址" />
+                </div>
+                <div class="form-group">
+                  <label>联系人</label>
+                  <input v-model="companyInfo.contactPerson" type="text" placeholder="请输入联系人姓名" />
+                </div>
+                <div class="form-group">
+                  <label>联系电话</label>
+                  <input v-model="companyInfo.contactPhone" type="text" placeholder="请输入联系电话" />
+                </div>
+                <div class="form-group">
+                  <label>联系邮箱</label>
+                  <input v-model="companyInfo.contactEmail" type="email" placeholder="请输入联系邮箱" />
                 </div>
               </div>
             </div>
@@ -225,11 +212,26 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import request from '@/utils/request'
+import { cityOptions } from '@/utils/dict'
 
 const logoInput = ref<HTMLInputElement>()
 const licenseInput = ref<HTMLInputElement>()
 const saving = ref(false)
 const submitting = ref(false)
+
+// Toast 提示
+const toast = reactive({
+  show: false,
+  message: '',
+  type: 'success' as 'success' | 'error' | 'warning'
+})
+
+const showToast = (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
+  toast.message = message
+  toast.type = type
+  toast.show = true
+  setTimeout(() => { toast.show = false }, 2500)
+}
 
 // 折叠状态
 const sections = reactive({
@@ -259,7 +261,10 @@ const companyInfo = reactive({
   description: '',
   welfare: '',
   businessLicense: '',
-  verifyStatus: 0
+  verifyStatus: 0,
+  contactPerson: '',
+  contactPhone: '',
+  contactEmail: ''
 })
 
 const getVerifyText = (status: number) => {
@@ -306,9 +311,9 @@ const uploadFile = async (file: File, type: string) => {
     if (res.code === 200) {
       if (type === 'logo') companyInfo.companyLogo = res.data.url || res.data
       else companyInfo.businessLicense = res.data.url || res.data
-      alert('上传成功')
+      showToast('上传成功', 'success')
     }
-  } catch { alert('上传失败') }
+  } catch { showToast('上传失败', 'error') }
 }
 
 const loadCompanyInfo = async () => {
@@ -319,24 +324,24 @@ const loadCompanyInfo = async () => {
 }
 
 const handleSave = async () => {
-  if (!companyInfo.companyName) { alert('请输入企业名称'); return }
+  if (!companyInfo.companyName) { showToast('请输入企业名称', 'warning'); return }
   saving.value = true
   try {
     const res = await request.post('/company/profile', companyInfo)
-    if (res.code === 200) { alert('保存成功'); loadCompanyInfo() }
-    else alert(res.message || '保存失败')
-  } catch { alert('保存失败') }
+    if (res.code === 200) { showToast('保存成功', 'success'); loadCompanyInfo() }
+    else showToast(res.message || '保存失败', 'error')
+  } catch { showToast('保存失败', 'error') }
   finally { saving.value = false }
 }
 
 const handleSubmitVerify = async () => {
-  if (!companyInfo.companyName) { alert('请先填写企业名称'); return }
+  if (!companyInfo.companyName) { showToast('请先填写企业名称', 'warning'); return }
   submitting.value = true
   try {
     const res = await request.post('/company/profile/verify')
-    if (res.code === 200) { alert('认证提交成功，等待审核'); loadCompanyInfo() }
-    else alert(res.message || '提交失败')
-  } catch { alert('提交失败') }
+    if (res.code === 200) { showToast('认证提交成功，等待审核', 'success'); loadCompanyInfo() }
+    else showToast(res.message || '提交失败', 'error')
+  } catch { showToast('提交失败', 'error') }
   finally { submitting.value = false }
 }
 
@@ -347,6 +352,58 @@ onMounted(() => loadCompanyInfo())
 <style scoped lang="scss">
 .profile-page {
   padding: 20px;
+}
+
+// Toast 提示样式
+.toast-message {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 9999;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  
+  &.success {
+    background: linear-gradient(135deg, #67c23a, #4a9c2d);
+    color: #fff;
+  }
+  
+  &.error {
+    background: linear-gradient(135deg, #f56c6c, #dd4a4a);
+    color: #fff;
+  }
+  
+  &.warning {
+    background: linear-gradient(135deg, #e6a23c, #d48806);
+    color: #fff;
+  }
+  
+  .toast-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+}
+
+.toast-enter-active, .toast-leave-active {
+  transition: all 0.3s ease;
+}
+
+.toast-enter-from, .toast-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-20px);
 }
 
 .page-card {

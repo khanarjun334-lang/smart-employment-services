@@ -42,7 +42,7 @@ public class CompanyAdminController {
             @ApiParam("每页大小") @RequestParam(defaultValue = "10") long size,
             @ApiParam("企业名称(模糊查询)") @RequestParam(required = false) String companyName,
             @ApiParam("城市") @RequestParam(required = false) String city,
-            @ApiParam("状态") @RequestParam(required = false) Integer status) {
+            @ApiParam("认证状态") @RequestParam(required = false) Integer verifyStatus) {
         Page<Company> p = new Page<>(page, size);
         LambdaQueryWrapper<Company> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(companyName)) {
@@ -51,8 +51,8 @@ public class CompanyAdminController {
         if (StringUtils.hasText(city)) {
             wrapper.eq(Company::getCity, city);
         }
-        if (status != null) {
-            wrapper.eq(Company::getStatus, status);
+        if (verifyStatus != null) {
+            wrapper.eq(Company::getVerifyStatus, verifyStatus);
         }
         wrapper.orderByDesc(Company::getCreateTime);
         Page<Company> result = companyService.page(p, wrapper);

@@ -12,10 +12,12 @@
             <el-form-item label="城市">
               <el-input v-model="searchForm.city" placeholder="请输入城市" clearable style="width: 120px" />
             </el-form-item>
-            <el-form-item label="状态">
-              <el-select v-model="searchForm.status" placeholder="全部" clearable style="width: 100px">
-                <el-option label="已认证" :value="1" />
-                <el-option label="未认证" :value="0" />
+            <el-form-item label="认证状态">
+              <el-select v-model="searchForm.verifyStatus" placeholder="全部" clearable style="width: 120px">
+                <el-option label="未提交" :value="0" />
+                <el-option label="待审核" :value="1" />
+                <el-option label="已通过" :value="2" />
+                <el-option label="已拒绝" :value="3" />
               </el-select>
             </el-form-item>
             <el-form-item>
@@ -51,18 +53,20 @@
     <el-card class="table-card">
       <el-table :data="tableData" border stripe v-loading="loading" @selection-change="handleSelectionChange" style="width: 100%">
         <el-table-column type="selection" width="50" />
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="companyName" label="企业名称" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="industry" label="所属行业" min-width="120" />
-        <el-table-column prop="companySize" label="企业规模" min-width="120" />
-        <el-table-column prop="contactPerson" label="联系人" width="100" />
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="companyName" label="企业名称" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="companyType" label="企业类型" width="100" />
+        <el-table-column prop="industry" label="所属行业" width="110" />
+        <el-table-column prop="scale" label="企业规模" width="110" />
+        <el-table-column prop="city" label="所在城市" width="100" />
+        <el-table-column prop="contactPerson" label="联系人" width="90" />
         <el-table-column prop="contactPhone" label="联系电话" width="130" />
-        <el-table-column prop="status" label="认证状态" width="100">
+        <el-table-column label="认证状态" width="100">
           <template #default="{ row }">
-            <el-switch v-model="row.status" :active-value="1" :inactive-value="0" @change="handleStatusChange(row)" />
+            <el-tag :type="getVerifyType(row.verifyStatus)">{{ getVerifyText(row.verifyStatus) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createTime" label="创建时间" width="180" />
+        <el-table-column prop="createTime" label="创建时间" width="170" />
         <el-table-column label="操作" fixed="right" width="160">
           <template #default="{ row }">
             <el-button type="primary" size="small" link :icon="Edit" @click="handleEdit(row)">编辑</el-button>
@@ -217,12 +221,24 @@ import {
 } from '@/api/company'
 import type { Company } from '@/types/business'
 
+// 认证状态文本
+const getVerifyText = (status: number) => {
+  const texts: Record<number, string> = { 0: '未提交', 1: '待审核', 2: '已通过', 3: '已拒绝' }
+  return texts[status] || '未知'
+}
+
+// 认证状态标签类型
+const getVerifyType = (status: number) => {
+  const types: Record<number, string> = { 0: 'info', 1: 'warning', 2: 'success', 3: 'danger' }
+  return types[status] || 'info'
+}
+
 const searchForm = reactive<CompanyQuery>({
   page: 1,
   size: 10,
   companyName: '',
   city: '',
-  status: undefined
+  verifyStatus: undefined
 })
 
 const tableData = ref<Company[]>([])
@@ -286,7 +302,7 @@ const handleReset = () => {
   searchForm.page = 1
   searchForm.companyName = ''
   searchForm.city = ''
-  searchForm.status = undefined
+  searchForm.verifyStatus = undefined
   loadData()
 }
 

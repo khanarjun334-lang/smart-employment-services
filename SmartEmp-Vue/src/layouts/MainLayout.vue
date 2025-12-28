@@ -46,6 +46,7 @@
               <span>企业管理</span>
             </template>
             <el-menu-item index="/admin/company/list">企业列表</el-menu-item>
+            <el-menu-item index="/admin/company/verify">认证审核</el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu index="4">

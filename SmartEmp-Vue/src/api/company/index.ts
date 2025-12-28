@@ -5,7 +5,7 @@ import type { Company } from '@/types/business'
 export interface CompanyQuery extends PageQuery {
   companyName?: string
   city?: string
-  status?: number
+  verifyStatus?: number
 }
 
 export function getCompanyPage(params: CompanyQuery) {
@@ -48,7 +48,7 @@ export function batchDeleteCompanies(ids: number[]) {
   })
 }
 
-// 批量修改企业状�?
+// 批量修改企业状�?
 export function batchUpdateCompanyStatus(ids: number[], status: number) {
   return request<Result<void>>({
     url: '/admin/companies/batch/status',

@@ -127,6 +127,12 @@ const router = createRouter({
           meta: { title: '企业列表', allowedRoles: [UserType.ADMIN] }
         },
         {
+          path: 'company/verify',
+          name: 'CompanyVerify',
+          component: () => import('@/views/company/verify/index.vue'),
+          meta: { title: '认证审核', allowedRoles: [UserType.ADMIN] }
+        },
+        {
           path: 'job/position',
           name: 'JobPosition',
           component: () => import('@/views/job/position/index.vue'),
