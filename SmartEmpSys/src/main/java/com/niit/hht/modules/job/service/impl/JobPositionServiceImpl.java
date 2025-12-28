@@ -471,6 +471,7 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
         if (company != null) {
             dto.setCompanyName(company.getCompanyName());
             dto.setCompanyLogo(company.getCompanyLogo());
+            dto.setPublisherId(company.getUserId());  // 设置发布者ID（企业用户ID）
         }
         
         // 填充分类信息

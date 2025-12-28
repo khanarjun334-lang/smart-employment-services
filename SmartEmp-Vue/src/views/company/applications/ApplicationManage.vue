@@ -278,7 +278,8 @@ const changePage = (newPage: number) => {
 
 const viewResume = async (application: any) => {
   try {
-    const res = await request.get(`/seeker/resumes/${application.resumeId}`)
+    // 使用企业端专用的API查看简历
+    const res = await request.get(`/company/applications/${application.id}/resume`)
     if (res.code === 200) {
       currentResume.value = res.data
       currentResume.value.seekerName = application.seekerName
@@ -286,6 +287,8 @@ const viewResume = async (application: any) => {
       if (application.status === 1) {
         await handleStatusChange(application, 'viewed')
       }
+    } else {
+      alert(res.message || '加载失败')
     }
   } catch (error) {
     alert('加载失败')

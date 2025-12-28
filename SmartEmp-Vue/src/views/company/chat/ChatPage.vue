@@ -63,7 +63,11 @@
             </div>
             <div class="message-content">
               <div class="sender-name">{{ Number(msg.senderId) === currentUserId ? '我' : msg.senderName }}</div>
-              <div class="message-bubble">{{ msg.content }}</div>
+              <!-- 根据消息类型显示不同内容 -->
+              <div v-if="msg.msgType === 2" class="message-bubble image-bubble">
+                <img :src="getImageUrl(msg.content)" alt="图片" @click="previewImage(msg.content)" />
+              </div>
+              <div v-else class="message-bubble">{{ msg.content }}</div>
               <div class="message-time">{{ formatMessageTime(msg.createTime) }}</div>
             </div>
           </div>
@@ -71,18 +75,52 @@
 
         <!-- 输入区域 -->
         <div class="input-area">
-          <textarea
-            v-model="inputMessage"
-            placeholder="输入消息，按 Enter 发送..."
-            @keydown.enter.exact.prevent="sendMessage"
-          ></textarea>
-          <button 
-            class="send-btn" 
-            :disabled="!inputMessage.trim()" 
-            @click="sendMessage"
-          >
-            发送
-          </button>
+          <div class="toolbar">
+            <button class="tool-btn" @click="toggleEmojiPicker" title="表情">😊</button>
+            <button class="tool-btn" @click="triggerImageUpload" title="图片">🖼️</button>
+            <input 
+              type="file" 
+              ref="imageInputRef" 
+              accept="image/*" 
+              style="display: none" 
+              @change="handleImageSelect"
+            />
+          </div>
+          
+          <!-- 表情选择器 -->
+          <div v-if="showEmojiPicker" class="emoji-picker">
+            <div class="emoji-grid">
+              <span 
+                v-for="emoji in emojiList" 
+                :key="emoji" 
+                class="emoji-item"
+                @click="insertEmoji(emoji)"
+              >
+                {{ emoji }}
+              </span>
+            </div>
+          </div>
+          
+          <div class="input-row">
+            <textarea
+              v-model="inputMessage"
+              placeholder="输入消息，按 Enter 发送..."
+              @keydown.enter.exact.prevent="sendMessage"
+              @focus="showEmojiPicker = false"
+            ></textarea>
+            <button 
+              class="send-btn" 
+              :disabled="!inputMessage.trim()" 
+              @click="sendMessage"
+            >
+              发送
+            </button>
+          </div>
+        </div>
+        
+        <!-- 图片预览 -->
+        <div v-if="previewImageUrl" class="image-preview-modal" @click="previewImageUrl = ''">
+          <img :src="previewImageUrl" alt="预览" />
         </div>
       </template>
 
@@ -115,7 +153,26 @@ const loading = ref(false)
 const hasMore = ref(true)
 const page = ref(1)
 const messageListRef = ref<HTMLElement | null>(null)
+const imageInputRef = ref<HTMLInputElement | null>(null)
 let pollingTimer: number | null = null
+
+// 表情相关
+const showEmojiPicker = ref(false)
+const previewImageUrl = ref('')
+const emojiList = [
+  '😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '😊',
+  '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😋', '😛', '😜',
+  '🤪', '😝', '🤑', '🤗', '🤭', '🤫', '🤔', '🤐', '🤨', '😐',
+  '😑', '😶', '😏', '😒', '🙄', '😬', '🤥', '😌', '😔', '😪',
+  '🤤', '😴', '😷', '🤒', '🤕', '🤢', '🤮', '🤧', '🥵', '🥶',
+  '🥴', '😵', '🤯', '🤠', '🥳', '😎', '🤓', '🧐', '😕', '😟',
+  '🙁', '😮', '😯', '😲', '😳', '🥺', '😦', '😧', '😨', '😰',
+  '😥', '😢', '😭', '😱', '😖', '😣', '😞', '😓', '😩', '😫',
+  '👍', '👎', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '✌️', '🤞',
+  '🤟', '🤘', '👌', '🤏', '👈', '👉', '👆', '👇', '☝️', '✋',
+  '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔',
+  '💯', '💢', '💥', '💫', '💦', '💨', '🔥', '✨', '🎉', '🎊'
+]
 
 onMounted(() => {
   const userId = localStorage.getItem('userId')
@@ -282,6 +339,87 @@ const formatMessageTime = (time: string) => {
   const date = new Date(time)
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`
 }
+
+// 表情相关方法
+const toggleEmojiPicker = () => {
+  showEmojiPicker.value = !showEmojiPicker.value
+}
+
+const insertEmoji = (emoji: string) => {
+  inputMessage.value += emoji
+  showEmojiPicker.value = false
+}
+
+// 图片相关方法
+const triggerImageUpload = () => {
+  imageInputRef.value?.click()
+}
+
+const handleImageSelect = async (e: Event) => {
+  const target = e.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (!file) return
+  
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.error('图片大小不能超过5MB')
+    return
+  }
+  
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    
+    const uploadRes = await fetch('http://localhost:8080/api/upload', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      },
+      body: formData
+    })
+    
+    const result = await uploadRes.json()
+    if (result.code === 200) {
+      await sendImageMessage(result.data.url)
+    } else {
+      ElMessage.error(result.message || '上传失败')
+    }
+  } catch (error) {
+    console.error('上传图片失败:', error)
+    ElMessage.error('上传图片失败')
+  }
+  
+  target.value = ''
+}
+
+const sendImageMessage = async (imageUrl: string) => {
+  if (!currentSessionId.value) return
+  
+  try {
+    const res = await companyChatApi.sendMessage(currentSessionId.value, imageUrl, 2)
+    if (res.code === 200) {
+      messages.value.push(res.data)
+      scrollToBottom()
+      if (currentSession.value) {
+        currentSession.value.lastMessage = '[图片]'
+        currentSession.value.lastMessageTime = res.data.createTime
+      }
+    } else {
+      ElMessage.error(res.msg || '发送失败')
+    }
+  } catch (e) {
+    ElMessage.error('发送失败')
+  }
+}
+
+const getImageUrl = (url: string) => {
+  if (!url) return ''
+  if (url.startsWith('http')) return url
+  return `http://localhost:8080${url}`
+}
+
+const previewImage = (url: string) => {
+  previewImageUrl.value = getImageUrl(url)
+}
 </script>
 
 
@@ -413,7 +551,7 @@ const formatMessageTime = (time: string) => {
         }
         
         .unread-badge {
-          background: #67c23a;
+          background: #f56c6c;
           color: #fff;
           font-size: 11px;
           padding: 2px 6px;
@@ -523,6 +661,23 @@ const formatMessageTime = (time: string) => {
           line-height: 1.6;
           word-break: break-word;
           color: #e0e0e0;
+          
+          &.image-bubble {
+            padding: 4px;
+            background: transparent;
+            
+            img {
+              max-width: 200px;
+              max-height: 200px;
+              border-radius: 12px;
+              cursor: pointer;
+              transition: transform 0.2s;
+              
+              &:hover {
+                transform: scale(1.02);
+              }
+            }
+          }
         }
         
         .message-time {
@@ -561,9 +716,75 @@ const formatMessageTime = (time: string) => {
     padding: 16px 24px;
     border-top: 1px solid rgba(103, 194, 58, 0.2);
     background: #16162a;
-    display: flex;
-    gap: 12px;
-    align-items: flex-end;
+    
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      
+      .tool-btn {
+        width: 36px;
+        height: 36px;
+        border: none;
+        background: rgba(103, 194, 58, 0.1);
+        border-radius: 8px;
+        font-size: 18px;
+        cursor: pointer;
+        transition: all 0.2s;
+        
+        &:hover {
+          background: rgba(103, 194, 58, 0.2);
+          transform: scale(1.1);
+        }
+      }
+    }
+    
+    .emoji-picker {
+      background: #2c3e50;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      border: 1px solid rgba(103, 194, 58, 0.2);
+      
+      .emoji-grid {
+        display: grid;
+        grid-template-columns: repeat(10, 1fr);
+        gap: 4px;
+        max-height: 200px;
+        overflow-y: auto;
+        
+        &::-webkit-scrollbar {
+          width: 6px;
+        }
+        &::-webkit-scrollbar-thumb {
+          background: rgba(103, 194, 58, 0.3);
+          border-radius: 3px;
+        }
+        
+        .emoji-item {
+          width: 32px;
+          height: 32px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 20px;
+          cursor: pointer;
+          border-radius: 6px;
+          transition: all 0.2s;
+          
+          &:hover {
+            background: rgba(103, 194, 58, 0.2);
+            transform: scale(1.2);
+          }
+        }
+      }
+    }
+    
+    .input-row {
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+    }
     
     textarea {
       flex: 1;
@@ -607,6 +828,27 @@ const formatMessageTime = (time: string) => {
         opacity: 0.5;
         cursor: not-allowed;
       }
+    }
+  }
+  
+  .image-preview-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    cursor: zoom-out;
+    
+    img {
+      max-width: 90%;
+      max-height: 90%;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
     }
   }
   

@@ -450,6 +450,64 @@ public class ResumeServiceImpl extends ServiceImpl<ResumeMapper, Resume> impleme
     }
 
     /**
+     * 获取简历详情（企业端查看，不验证用户ID）
+     */
+    @Override
+    public ResumeDTO getResumeDetailForCompany(Long resumeId) {
+        Resume resume = this.getById(resumeId);
+        if (resume == null) {
+            throw new BusinessException("简历不存在");
+        }
+        
+        ResumeDTO dto = convertToSimpleDTO(resume);
+        
+        // 加载工作经历
+        List<ResumeWorkExp> workExps = workExpMapper.selectList(
+                new LambdaQueryWrapper<ResumeWorkExp>()
+                        .eq(ResumeWorkExp::getResumeId, resumeId)
+                        .orderByAsc(ResumeWorkExp::getSortOrder)
+        );
+        dto.setWorkExperiences(workExps.stream()
+                .map(this::convertWorkExpToDTO)
+                .collect(Collectors.toList()));
+        
+        // 加载教育经历
+        List<ResumeEducation> educations = educationMapper.selectList(
+                new LambdaQueryWrapper<ResumeEducation>()
+                        .eq(ResumeEducation::getResumeId, resumeId)
+                        .orderByAsc(ResumeEducation::getSortOrder)
+        );
+        dto.setEducations(educations.stream()
+                .map(this::convertEducationToDTO)
+                .collect(Collectors.toList()));
+        
+        // 加载项目经历
+        List<ResumeProject> projects = projectMapper.selectList(
+                new LambdaQueryWrapper<ResumeProject>()
+                        .eq(ResumeProject::getResumeId, resumeId)
+                        .orderByAsc(ResumeProject::getSortOrder)
+        );
+        dto.setProjects(projects.stream()
+                .map(this::convertProjectToDTO)
+                .collect(Collectors.toList()));
+        
+        // 加载技能特长
+        List<ResumeSkill> skills = skillMapper.selectList(
+                new LambdaQueryWrapper<ResumeSkill>()
+                        .eq(ResumeSkill::getResumeId, resumeId)
+                        .orderByAsc(ResumeSkill::getSortOrder)
+        );
+        dto.setSkills(skills.stream()
+                .map(this::convertSkillToDTO)
+                .collect(Collectors.toList()));
+        
+        // 增加查看次数
+        incrementViewCount(resumeId);
+        
+        return dto;
+    }
+
+    /**
      * 转换为简单DTO（不包含附属信息）
      */
     private ResumeDTO convertToSimpleDTO(Resume resume) {

@@ -55,4 +55,9 @@ public interface ResumeService extends IService<Resume> {
      * 增加简历查看次数
      */
     void incrementViewCount(Long resumeId);
+    
+    /**
+     * 获取简历详情（企业端查看，不验证用户ID）
+     */
+    ResumeDTO getResumeDetailForCompany(Long resumeId);
 }

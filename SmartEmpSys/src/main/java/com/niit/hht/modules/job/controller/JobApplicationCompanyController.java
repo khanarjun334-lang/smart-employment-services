@@ -7,7 +7,10 @@ import com.niit.hht.common.utils.SecurityUtils;
 import com.niit.hht.modules.company.entity.Company;
 import com.niit.hht.modules.company.mapper.CompanyMapper;
 import com.niit.hht.modules.job.dto.JobApplicationDTO;
+import com.niit.hht.modules.job.entity.JobApplication;
 import com.niit.hht.modules.job.service.JobApplicationService;
+import com.niit.hht.modules.seeker.dto.ResumeDTO;
+import com.niit.hht.modules.seeker.service.ResumeService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +27,7 @@ public class JobApplicationCompanyController {
 
     private final JobApplicationService jobApplicationService;
     private final CompanyMapper companyMapper;
+    private final ResumeService resumeService;
 
     /**
      * 获取收到的投递列表
@@ -75,5 +79,39 @@ public class JobApplicationCompanyController {
         Long userId = SecurityUtils.getCurrentUserId();
         jobApplicationService.inviteInterview(id, dto, userId);
         return Result.success("面试邀请已发送");
+    }
+    
+    /**
+     * 查看投递的简历详情
+     */
+    @ApiOperation("查看投递的简历详情")
+    @GetMapping("/{id}/resume")
+    public Result<ResumeDTO> viewApplicationResume(@PathVariable Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        
+        // 获取企业ID
+        Company company = companyMapper.selectOne(
+                new LambdaQueryWrapper<Company>()
+                        .eq(Company::getUserId, userId)
+        );
+        
+        if (company == null) {
+            return Result.failure("企业信息不存在");
+        }
+        
+        // 获取投递记录
+        JobApplication application = jobApplicationService.getById(id);
+        if (application == null) {
+            return Result.failure("投递记录不存在");
+        }
+        
+        // 验证该投递是否属于当前企业
+        if (!application.getCompanyId().equals(company.getId())) {
+            return Result.failure("无权限查看该简历");
+        }
+        
+        // 获取简历详情
+        ResumeDTO resumeDTO = resumeService.getResumeDetailForCompany(application.getResumeId());
+        return Result.success(resumeDTO);
     }
 }

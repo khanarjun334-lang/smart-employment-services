@@ -220,12 +220,12 @@ const handleLogout = () => {
         
         .unread-badge {
           background: #fff;
-          color: #67c23a;
+          color: #f56c6c;
         }
       }
       
       .unread-badge {
-        background: #67c23a;
+        background: #f56c6c;
         color: #fff;
         font-size: 11px;
         padding: 2px 6px;

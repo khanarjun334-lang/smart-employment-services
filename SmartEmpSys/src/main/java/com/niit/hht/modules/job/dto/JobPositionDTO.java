@@ -63,4 +63,5 @@ public class JobPositionDTO {
     private String companyLogo;  // 企业Logo
     private String categoryName;  // 职位分类名称
     private LocalDateTime collectTime;  // 收藏时间（用于收藏列表）
+    private Long publisherId;  // 发布者ID（用于聊天功能）
 }
