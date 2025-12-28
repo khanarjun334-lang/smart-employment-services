@@ -38,6 +38,7 @@
             </template>
             <el-menu-item index="/admin/seeker/list">求职者列表</el-menu-item>
             <el-menu-item index="/admin/seeker/resume">简历管理</el-menu-item>
+            <el-menu-item index="/admin/seeker/resume-template">简历模板</el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu index="3">

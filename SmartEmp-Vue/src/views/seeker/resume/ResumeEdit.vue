@@ -840,14 +840,87 @@ const loadResume = async (id: number) => {
   } catch (e) { ElMessage.error('加载简历失败') }
 }
 
+// 从模板加载数据
+const loadTemplate = async (templateId: number) => {
+  try {
+    const res = await request.get(`/seeker/resume-templates/${templateId}`)
+    if (res.code === 200 && res.data) {
+      const template = res.data
+      // 设置简历名称
+      form.resumeName = template.templateName + '简历'
+      // 解析模板内容 - 使用 templateContent 字段（与数据库字段对应）
+      if (template.templateContent) {
+        try {
+          const content = JSON.parse(template.templateContent)
+          // 填充自我评价
+          if (content.summary) {
+            form.summary = content.summary
+          }
+          // 填充技能
+          if (content.skills && content.skills.length > 0) {
+            form.skills = content.skills.map((s: any) => ({
+              skillName: s.skillName || '',
+              level: s.level || '熟悉',
+              description: s.description || ''
+            }))
+          }
+          // 填充教育背景
+          if (content.educations && content.educations.length > 0) {
+            form.educations = content.educations.map((e: any) => ({
+              schoolName: e.schoolName || '',
+              major: e.major || '',
+              degree: e.degree || '',
+              startDate: e.startDate || '',
+              endDate: e.endDate || ''
+            }))
+          }
+          // 填充工作经历
+          if (content.workExperiences && content.workExperiences.length > 0) {
+            form.workExperiences = content.workExperiences.map((w: any) => ({
+              companyName: w.companyName || '',
+              position: w.position || '',
+              startDate: w.startDate || '',
+              endDate: w.endDate || '',
+              isCurrent: w.isCurrent || false,
+              description: w.description || ''
+            }))
+          }
+          // 填充项目经历
+          if (content.projects && content.projects.length > 0) {
+            form.projects = content.projects.map((p: any) => ({
+              projectName: p.projectName || '',
+              role: p.role || '',
+              startDate: p.startDate || '',
+              endDate: p.endDate || '',
+              description: p.description || ''
+            }))
+          }
+        } catch (e) {
+          console.error('解析模板内容失败', e)
+        }
+      }
+      ElMessage.success('模板加载成功，请完善您的信息')
+    }
+  } catch (e) {
+    console.error('加载模板失败', e)
+  }
+}
+
 onMounted(async () => {
   const id = route.params.id
+  const templateId = route.query.templateId as string
+  
   if (id && id !== 'new') {
     resumeId.value = Number(id)
     isEdit.value = true
     await loadResume(Number(id))
   } else {
+    // 新建简历
     await loadUserInfo()
+    // 如果有模板ID，加载模板数据
+    if (templateId) {
+      await loadTemplate(Number(templateId))
+    }
   }
 })
 </script>

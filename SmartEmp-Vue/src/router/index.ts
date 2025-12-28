@@ -121,6 +121,12 @@ const router = createRouter({
           meta: { title: '简历管理', allowedRoles: [UserType.ADMIN] }
         },
         {
+          path: 'seeker/resume-template',
+          name: 'ResumeTemplate',
+          component: () => import('@/views/admin/resume-template/index.vue'),
+          meta: { title: '简历模板', allowedRoles: [UserType.ADMIN] }
+        },
+        {
           path: 'company/list',
           name: 'CompanyList',
           component: () => import('@/views/company/list/index.vue'),
