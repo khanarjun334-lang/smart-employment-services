@@ -137,14 +137,15 @@
           <div v-if="currentResume.skills?.length" class="resume-section">
             <h4>🛠 技能特长</h4>
             <div class="skills-list">
-              <span 
+              <div 
                 v-for="skill in currentResume.skills" 
                 :key="skill.id"
-                class="skill-tag"
-                :class="getSkillClass(skill.proficiency)"
+                class="skill-item"
               >
-                {{ skill.skillName }}
-              </span>
+                <span class="skill-tag" :class="getSkillClass(skill.proficiency)">{{ skill.skillName }}</span>
+                <span v-if="skill.level" class="skill-level">{{ skill.level }}</span>
+                <p v-if="skill.description" class="skill-desc">{{ skill.description }}</p>
+              </div>
             </div>
           </div>
         </div>
@@ -768,7 +769,14 @@ onMounted(() => handleSearch())
 
 .skills-list {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skill-item {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -780,6 +788,23 @@ onMounted(() => handleSearch())
   &.skill-basic { background: #f4f4f5; color: #909399; }
   &.skill-medium { background: #ecf5ff; color: #409eff; }
   &.skill-expert { background: #f0f9eb; color: #67c23a; }
+}
+
+.skill-level {
+  padding: 4px 10px;
+  background: #e6f7ff;
+  color: #1890ff;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.skill-desc {
+  width: 100%;
+  margin: 4px 0 0 0;
+  padding-left: 14px;
+  color: #666;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 /* 表单样式 */

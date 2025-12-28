@@ -539,3 +539,93 @@ CREATE TABLE `sys_file` (
     `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX `idx_uploader_id` (`uploader_id`)
 ) COMMENT '文件上传记录表';
+
+-- 插入示例模板数据
+INSERT INTO `resume_template` (`template_name`, `template_image`, `template_content`, `category`, `is_free`, `use_count`, `status`) VALUES
+('技术岗位模板', '/templates/tech.png', '{
+  "summary": "具有X年软件开发经验，熟悉主流开发框架和技术栈，具备良好的编码习惯和团队协作能力。擅长后端开发，对系统架构设计有一定理解，能够独立完成模块开发和技术方案设计。",
+  "skills": [
+    {"skillName": "Java", "level": "熟练", "description": "熟悉Java核心技术，掌握多线程、集合框架、IO等"},
+    {"skillName": "Spring Boot", "level": "熟练", "description": "熟练使用Spring Boot进行企业级应用开发"},
+    {"skillName": "MySQL", "level": "熟悉", "description": "掌握SQL优化、索引设计、事务处理等"},
+    {"skillName": "Vue.js", "level": "熟悉", "description": "能够使用Vue进行前端页面开发"}
+  ],
+  "educations": [
+    {"schoolName": "", "major": "计算机科学与技术", "degree": "本科", "startDate": "", "endDate": ""}
+  ],
+  "workExperiences": [
+    {"companyName": "", "position": "软件开发工程师", "startDate": "", "endDate": "", "isCurrent": false, "description": "负责系统核心模块的设计与开发，参与需求分析和技术方案评审。使用Spring Boot + MyBatis进行后端开发，编写高质量代码并进行单元测试。"}
+  ],
+  "projects": [
+    {"projectName": "", "role": "后端开发", "startDate": "", "endDate": "", "description": "负责后端接口开发，数据库设计，系统性能优化等工作。采用RESTful API设计规范，实现前后端分离架构。"}
+  ]
+}', '技术类', 1, 0, 1),
+
+('产品经理模板', '/templates/product.png', '{
+  "summary": "X年产品经验，擅长用户需求分析和产品规划，具备良好的沟通协调能力和项目管理能力。善于从用户角度思考问题，能够将业务需求转化为产品方案。",
+  "skills": [
+    {"skillName": "需求分析", "level": "精通", "description": "擅长用户调研、竞品分析，能够准确把握用户需求"},
+    {"skillName": "原型设计", "level": "熟练", "description": "熟练使用Axure、Figma等工具进行原型设计"},
+    {"skillName": "数据分析", "level": "熟悉", "description": "能够使用数据分析工具进行产品数据分析"},
+    {"skillName": "项目管理", "level": "熟悉", "description": "了解敏捷开发流程，能够协调团队推进项目"}
+  ],
+  "educations": [
+    {"schoolName": "", "major": "", "degree": "本科", "startDate": "", "endDate": ""}
+  ],
+  "workExperiences": [
+    {"companyName": "", "position": "产品经理", "startDate": "", "endDate": "", "isCurrent": false, "description": "负责产品规划和需求分析，协调研发团队完成产品迭代。主导产品从需求到上线的全流程，持续优化产品体验。"}
+  ],
+  "projects": [
+    {"projectName": "", "role": "产品负责人", "startDate": "", "endDate": "", "description": "主导产品从0到1的设计和落地，完成用户调研、需求文档撰写、原型设计等工作。"}
+  ]
+}', '产品类', 1, 0, 1),
+
+('设计师模板', '/templates/design.png', '{
+  "summary": "X年设计经验，熟练使用各类设计软件，具备良好的审美能力和创意思维。注重用户体验，能够从用户角度出发进行设计，追求简洁美观的视觉效果。",
+  "skills": [
+    {"skillName": "Photoshop", "level": "精通", "description": "精通PS图像处理、合成、调色等技能"},
+    {"skillName": "Illustrator", "level": "熟练", "description": "熟练使用AI进行矢量图形设计"},
+    {"skillName": "Figma", "level": "熟练", "description": "熟练使用Figma进行UI设计和原型制作"},
+    {"skillName": "Sketch", "level": "熟悉", "description": "能够使用Sketch进行界面设计"}
+  ],
+  "educations": [
+    {"schoolName": "", "major": "视觉传达设计", "degree": "本科", "startDate": "", "endDate": ""}
+  ],
+  "workExperiences": [
+    {"companyName": "", "position": "UI设计师", "startDate": "", "endDate": "", "isCurrent": false, "description": "负责产品界面设计，制定设计规范，输出高质量设计稿。与产品、开发紧密配合，确保设计方案落地。"}
+  ],
+  "projects": [
+    {"projectName": "", "role": "主设计师", "startDate": "", "endDate": "", "description": "负责项目整体视觉风格定义，完成UI界面设计和设计规范制定。"}
+  ]
+}', '设计类', 1, 0, 1),
+
+('应届生通用模板', '/templates/graduate.png', '{
+  "summary": "应届毕业生，在校期间成绩优异，积极参与各类实践活动，具备良好的学习能力和团队协作精神。对工作充满热情，期待在实践中不断成长。",
+  "skills": [
+    {"skillName": "Office办公软件", "level": "熟练", "description": "熟练使用Word、Excel、PPT等办公软件"},
+    {"skillName": "沟通协调", "level": "熟悉", "description": "具备良好的沟通能力和团队协作精神"}
+  ],
+  "educations": [
+    {"schoolName": "", "major": "", "degree": "本科", "startDate": "", "endDate": ""}
+  ],
+  "workExperiences": [],
+  "projects": [
+    {"projectName": "毕业设计项目", "role": "负责人", "startDate": "", "endDate": "", "description": "独立完成毕业设计，获得优秀评价。从需求分析、方案设计到最终实现，全程独立完成。"}
+  ]
+}', '通用', 1, 0, 1),
+
+('销售岗位模板', '/templates/sales.png', '{
+  "summary": "X年销售经验，具备优秀的沟通能力和客户开发能力，业绩突出。善于挖掘客户需求，建立长期合作关系，多次获得销售冠军称号。",
+  "skills": [
+    {"skillName": "客户开发", "level": "精通", "description": "擅长新客户开发，具备丰富的客户资源积累经验"},
+    {"skillName": "商务谈判", "level": "熟练", "description": "具备出色的谈判技巧，能够促成合作达成"},
+    {"skillName": "市场分析", "level": "熟悉", "description": "能够进行市场调研和竞争分析"}
+  ],
+  "educations": [
+    {"schoolName": "", "major": "市场营销", "degree": "本科", "startDate": "", "endDate": ""}
+  ],
+  "workExperiences": [
+    {"companyName": "", "position": "销售经理", "startDate": "", "endDate": "", "isCurrent": false, "description": "负责区域市场开拓，完成销售目标，维护客户关系。带领团队完成年度销售任务，业绩增长30%以上。"}
+  ],
+  "projects": []
+}', '销售类', 1, 0, 1);

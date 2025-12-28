@@ -106,7 +106,7 @@
           </div>
           
           <div class="company-info">
-            <el-avatar :size="40" :src="job.companyLogo" />
+            <el-avatar :size="40" :src="getLogoUrl(job.companyLogo)" />
             <div class="company-details">
               <div class="company-name">{{ job.companyName }}</div>
               <div class="company-industry">{{ job.industry }}</div>
@@ -140,7 +140,7 @@
           class="company-card"
           @click="viewCompany(company.id)"
         >
-          <el-avatar :size="80" :src="company.logo" class="company-logo" />
+          <el-avatar :size="80" :src="getLogoUrl(company.companyLogo)" class="company-logo" />
           <div class="company-name">{{ company.companyName }}</div>
           <div class="company-info-text">
             <span>{{ company.industry }}</span> · <span>{{ company.scale }}</span>
@@ -258,6 +258,13 @@ const viewAllCompanies = () => {
   router.push('/seeker/companies')
 }
 
+// 获取logo URL
+const getLogoUrl = (logo: string) => {
+  if (!logo) return ''
+  if (logo.startsWith('http')) return logo
+  return `http://localhost:8080${logo}`
+}
+
 // 格式化时间
 const formatTime = (time: string) => {
   if (!time) return ''
@@ -290,7 +297,7 @@ const loadHotJobs = async () => {
 const loadRecommendCompanies = async () => {
   try {
     const response = await request.get('/seeker/companies', {
-      params: { page: 1, size: 6 }
+      params: { page: 1, size: 8 }
     })
     if (response.code === 200) {
       recommendCompanies.value = response.data.records
@@ -482,12 +489,12 @@ onMounted(() => {
     
     .job-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
       
       .job-card {
         background: white;
-        padding: 24px;
+        padding: 20px;
         border-radius: 12px;
         cursor: pointer;
         transition: all 0.3s;
@@ -505,39 +512,48 @@ onMounted(() => {
           margin-bottom: 12px;
           
           .job-title {
-            font-size: 18px;
+            font-size: 16px;
             font-weight: 600;
             color: #303133;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 60%;
           }
           
           .job-salary {
-            font-size: 18px;
-            color: #67C23A;
+            font-size: 16px;
+            color: #f56c6c;
             font-weight: bold;
           }
         }
         
         .job-tags {
           display: flex;
-          gap: 8px;
-          margin-bottom: 16px;
+          gap: 6px;
+          margin-bottom: 12px;
+          flex-wrap: wrap;
         }
         
         .company-info {
           display: flex;
           align-items: center;
-          gap: 12px;
-          margin-bottom: 16px;
-          padding-bottom: 16px;
+          gap: 10px;
+          margin-bottom: 12px;
+          padding-bottom: 12px;
           border-bottom: 1px solid #ebeef5;
           
           .company-details {
             flex: 1;
+            overflow: hidden;
             
             .company-name {
-              font-size: 14px;
+              font-size: 13px;
               color: #606266;
-              margin-bottom: 4px;
+              margin-bottom: 2px;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
             }
             
             .company-industry {
@@ -571,12 +587,12 @@ onMounted(() => {
     
     .company-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
       
       .company-card {
         background: white;
-        padding: 32px;
+        padding: 24px;
         border-radius: 12px;
         text-align: center;
         cursor: pointer;
@@ -590,24 +606,30 @@ onMounted(() => {
         }
         
         .company-logo {
-          margin-bottom: 16px;
-        }
-        
-        .company-name {
-          font-size: 16px;
-          font-weight: 600;
-          color: #303133;
-          margin-bottom: 8px;
-        }
-        
-        .company-info-text {
-          font-size: 14px;
-          color: #909399;
           margin-bottom: 12px;
         }
         
+        .company-name {
+          font-size: 15px;
+          font-weight: 600;
+          color: #303133;
+          margin-bottom: 6px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        
+        .company-info-text {
+          font-size: 13px;
+          color: #909399;
+          margin-bottom: 10px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        
         .company-jobs {
-          font-size: 14px;
+          font-size: 13px;
           color: #67C23A;
         }
       }
@@ -640,11 +662,11 @@ onMounted(() => {
   }
   
   .job-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(2, 1fr) !important;
   }
   
   .company-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(2, 1fr) !important;
   }
 }
 </style>

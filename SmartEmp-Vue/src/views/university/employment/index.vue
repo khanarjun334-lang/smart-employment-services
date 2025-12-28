@@ -117,8 +117,8 @@
         <el-table-column prop="startDate" label="入职时间" width="120" />
         <el-table-column label="操作" fixed="right" width="160">
           <template #default="{ row }">
-            <el-button type="success" size="small" :icon="Edit" @click="handleEdit(row)">编辑</el-button>
-            <el-button type="danger" size="small" :icon="Delete" @click="handleDelete(row)">删除</el-button>
+            <el-button type="primary" size="small" link :icon="Edit" @click="handleEdit(row)">编辑</el-button>
+            <el-button type="danger" size="small" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>

@@ -268,12 +268,13 @@ const displayPages = computed(() => {
 
 // 格式化薪资
 const formatSalary = (job: any) => {
-  if (job.salaryRange) return job.salaryRange
+  // 优先使用 salaryMin/salaryMax 格式化为 k 格式
   if (job.salaryMin && job.salaryMax) {
-    const min = job.salaryMin >= 1000 ? `${job.salaryMin / 1000}k` : job.salaryMin
-    const max = job.salaryMax >= 1000 ? `${job.salaryMax / 1000}k` : job.salaryMax
+    const min = job.salaryMin >= 1000 ? `${Math.round(job.salaryMin / 1000)}k` : job.salaryMin
+    const max = job.salaryMax >= 1000 ? `${Math.round(job.salaryMax / 1000)}k` : job.salaryMax
     return `${min}-${max}`
   }
+  if (job.salaryRange && job.salaryRange !== '面议') return job.salaryRange
   return '面议'
 }
 
@@ -543,8 +544,8 @@ onMounted(() => {
 }
 
 .jobs-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 16px;
 }
 

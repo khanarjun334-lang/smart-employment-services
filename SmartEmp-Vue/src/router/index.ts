@@ -191,10 +191,22 @@ const router = createRouter({
           meta: { title: '职位搜索', allowedRoles: [UserType.SEEKER] }
         },
         {
+          path: 'jobs/:id',
+          name: 'SeekerJobDetail',
+          component: () => import('@/views/seeker/jobs/JobDetail.vue'),
+          meta: { title: '职位详情', allowedRoles: [UserType.SEEKER] }
+        },
+        {
           path: 'companies',
           name: 'SeekerCompanies',
           component: () => import('@/views/seeker/companies/CompanyList.vue'),
           meta: { title: '公司列表', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'companies/:id',
+          name: 'SeekerCompanyDetail',
+          component: () => import('@/views/seeker/companies/CompanyDetail.vue'),
+          meta: { title: '公司详情', allowedRoles: [UserType.SEEKER] }
         },
         {
           path: 'announcements',

@@ -295,7 +295,9 @@ const formRules: FormRules = {
 
 const formatSalary = (row: any) => {
   if (row.salaryMin && row.salaryMax) {
-    return `${row.salaryMin}-${row.salaryMax}`
+    const min = row.salaryMin >= 1000 ? `${Math.round(row.salaryMin / 1000)}k` : row.salaryMin
+    const max = row.salaryMax >= 1000 ? `${Math.round(row.salaryMax / 1000)}k` : row.salaryMax
+    return `${min}-${max}`
   }
   return '面议'
 }

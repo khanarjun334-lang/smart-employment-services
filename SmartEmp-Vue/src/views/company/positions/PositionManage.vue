@@ -1,5 +1,11 @@
 <template>
   <div class="position-page">
+    <!-- Toast 提示 -->
+    <div v-if="toastVisible" class="toast" :class="'toast-' + toastType">
+      <span class="toast-icon">{{ toastType === 'success' ? '✓' : toastType === 'error' ? '✕' : '!' }}</span>
+      <span>{{ toastMessage }}</span>
+    </div>
+
     <div class="page-card">
       <div class="card-header">
         <h3>职位管理</h3>
@@ -209,6 +215,23 @@ const size = ref(10)
 const total = ref(0)
 const loading = ref(false)
 
+// 企业信息（用于预填充）
+const companyInfo = ref<any>(null)
+
+// Toast 提示
+const toastVisible = ref(false)
+const toastMessage = ref('')
+const toastType = ref<'success' | 'error' | 'warning'>('success')
+
+const showToast = (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
+  toastMessage.value = message
+  toastType.value = type
+  toastVisible.value = true
+  setTimeout(() => {
+    toastVisible.value = false
+  }, 2500)
+}
+
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 
@@ -257,12 +280,13 @@ const getStatusClass = (status: number) => {
 }
 
 const formatSalary = (row: any) => {
-  if (row.salaryRange) return row.salaryRange
+  // 优先使用 salaryMin/salaryMax 格式化为 k 格式
   if (row.salaryMin && row.salaryMax) {
-    const min = row.salaryMin >= 1000 ? `${row.salaryMin / 1000}k` : row.salaryMin
-    const max = row.salaryMax >= 1000 ? `${row.salaryMax / 1000}k` : row.salaryMax
+    const min = row.salaryMin >= 1000 ? `${Math.round(row.salaryMin / 1000)}k` : row.salaryMin
+    const max = row.salaryMax >= 1000 ? `${Math.round(row.salaryMax / 1000)}k` : row.salaryMax
     return `${min}-${max}`
   }
+  if (row.salaryRange && row.salaryRange !== '面议') return row.salaryRange
   return '面议'
 }
 
@@ -296,6 +320,11 @@ const changePage = (newPage: number) => {
 const handleCreate = () => {
   isEdit.value = false
   resetForm()
+  // 预填充企业的城市和地址
+  if (companyInfo.value) {
+    form.city = companyInfo.value.city || ''
+    form.workAddress = companyInfo.value.address || ''
+  }
   dialogVisible.value = true
 }
 
@@ -308,17 +337,17 @@ const handleEdit = async (position: any) => {
       dialogVisible.value = true
     }
   } catch (error) {
-    alert('加载失败')
+    showToast('加载失败', 'error')
   }
 }
 
 const handleSubmit = async () => {
   if (!form.positionName) {
-    alert('请输入职位名称')
+    showToast('请输入职位名称', 'warning')
     return
   }
   if (!form.jobDescription) {
-    alert('请输入职位描述')
+    showToast('请输入职位描述', 'warning')
     return
   }
   
@@ -330,14 +359,14 @@ const handleSubmit = async () => {
       res = await request.post('/company/positions', form)
     }
     if (res.code === 200) {
-      alert(isEdit.value ? '更新成功' : '发布成功，等待审核')
+      showToast(isEdit.value ? '更新成功' : '发布成功', 'success')
       dialogVisible.value = false
       handleSearch()
     } else {
-      alert(res.message || '操作失败')
+      showToast(res.message || '操作失败', 'error')
     }
   } catch (error) {
-    alert('操作失败')
+    showToast('操作失败', 'error')
   }
 }
 
@@ -345,11 +374,11 @@ const handleChangeStatus = async (id: number, status: number) => {
   try {
     const res = await request.put(`/company/positions/${id}/status`, null, { params: { status } })
     if (res.code === 200) {
-      alert('操作成功')
+      showToast('操作成功', 'success')
       handleSearch()
     }
   } catch (error) {
-    alert('操作失败')
+    showToast('操作失败', 'error')
   }
 }
 
@@ -358,11 +387,11 @@ const handleDelete = async (id: number) => {
   try {
     const res = await request.delete(`/company/positions/${id}`)
     if (res.code === 200) {
-      alert('删除成功')
+      showToast('删除成功', 'success')
       handleSearch()
     }
   } catch (error) {
-    alert('删除失败')
+    showToast('删除失败', 'error')
   }
 }
 
@@ -374,13 +403,82 @@ const resetForm = () => {
   })
 }
 
-onMounted(() => handleSearch())
+// 获取企业信息
+const loadCompanyInfo = async () => {
+  try {
+    const res = await request.get('/company/profile')
+    if (res.code === 200) {
+      companyInfo.value = res.data
+    }
+  } catch (error) {
+    console.error('获取企业信息失败', error)
+  }
+}
+
+onMounted(() => {
+  handleSearch()
+  loadCompanyInfo()
+})
 </script>
 
 
 <style scoped lang="scss">
 .position-page {
   padding: 20px;
+}
+
+/* Toast 提示样式 */
+.toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  z-index: 9999;
+  animation: toastIn 0.3s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  
+  .toast-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  
+  &.toast-success {
+    background: #f0f9eb;
+    color: #67c23a;
+    border: 1px solid #e1f3d8;
+    .toast-icon { background: #67c23a; color: #fff; }
+  }
+  
+  &.toast-error {
+    background: #fef0f0;
+    color: #f56c6c;
+    border: 1px solid #fde2e2;
+    .toast-icon { background: #f56c6c; color: #fff; }
+  }
+  
+  &.toast-warning {
+    background: #fdf6ec;
+    color: #e6a23c;
+    border: 1px solid #faecd8;
+    .toast-icon { background: #e6a23c; color: #fff; }
+  }
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
 .page-card {

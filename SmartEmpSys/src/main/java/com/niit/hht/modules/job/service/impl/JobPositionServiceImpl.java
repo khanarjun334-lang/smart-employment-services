@@ -98,8 +98,12 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
         position.setIsTop(0);
         position.setIsUrgent(0);
         
-        // 状态设置为待审核
-        position.setStatus(0);
+        // 已认证企业(verify_status=2)发布职位直接通过审核，否则待审核
+        if (company.getVerifyStatus() == 2) {
+            position.setStatus(1); // 已发布
+        } else {
+            position.setStatus(0); // 待审核
+        }
         position.setPublishTime(LocalDateTime.now());
         
         // 设置过期时间（默认30天）
@@ -262,8 +266,8 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
         position.setRequirement(dto.getJobRequirements());
         position.setWelfare(dto.getWelfare());
         
-        // 如果更新了职位，状态变为待审核
-        if (position.getStatus() == 1) {
+        // 已认证企业(verify_status=2)修改职位不需要重新审核，否则变为待审核
+        if (position.getStatus() == 1 && company.getVerifyStatus() != 2) {
             position.setStatus(0);
         }
         
@@ -360,6 +364,7 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
 
     /**
      * 解析薪资范围字符串
+     * 支持格式: "8000-12000", "8k-12k", "8K-12K", "面议"
      */
     private void parseSalaryRange(String salaryRange, JobPosition position) {
         if (!StringUtils.hasText(salaryRange)) {
@@ -370,11 +375,11 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
         }
         
         try {
-            // 格式示例: "8000-12000" 或 "面议"
+            // 格式示例: "8000-12000", "8k-12k", "20K-40K" 或 "面议"
             if (salaryRange.contains("-")) {
                 String[] parts = salaryRange.split("-");
-                position.setSalaryMin(new java.math.BigDecimal(parts[0].trim()));
-                position.setSalaryMax(new java.math.BigDecimal(parts[1].trim()));
+                position.setSalaryMin(parseSalaryValue(parts[0].trim()));
+                position.setSalaryMax(parseSalaryValue(parts[1].trim()));
                 position.setSalaryUnit("月");
             } else {
                 position.setSalaryMin(null);
@@ -386,6 +391,43 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
             position.setSalaryMax(null);
             position.setSalaryUnit("面议");
         }
+    }
+    
+    /**
+     * 解析单个薪资值，支持 k/K 后缀
+     * 例如: "20k" -> 20000, "20K" -> 20000, "20000" -> 20000
+     */
+    private java.math.BigDecimal parseSalaryValue(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        value = value.trim().toLowerCase();
+        
+        // 处理 k 后缀 (表示千)
+        if (value.endsWith("k")) {
+            String numPart = value.substring(0, value.length() - 1).trim();
+            double num = Double.parseDouble(numPart);
+            return new java.math.BigDecimal(num * 1000).setScale(0, java.math.RoundingMode.HALF_UP);
+        }
+        
+        // 纯数字
+        return new java.math.BigDecimal(value);
+    }
+    
+    /**
+     * 将薪资数值格式化为k格式
+     * 例如: 25000 -> "25k", 8000 -> "8k", 500 -> "500"
+     */
+    private String formatSalaryToK(java.math.BigDecimal salary) {
+        if (salary == null) {
+            return "0";
+        }
+        long value = salary.longValue();
+        if (value >= 1000) {
+            long k = value / 1000;
+            return k + "k";
+        }
+        return String.valueOf(value);
     }
 
     /**
@@ -401,9 +443,11 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
         dto.setEducation(position.getEducation());
         dto.setWorkYears(position.getExperience());
         
-        // 构建薪资范围字符串
+        // 构建薪资范围字符串（格式化为k）
         if (position.getSalaryMin() != null && position.getSalaryMax() != null) {
-            dto.setSalaryRange(position.getSalaryMin() + "-" + position.getSalaryMax());
+            String minStr = formatSalaryToK(position.getSalaryMin());
+            String maxStr = formatSalaryToK(position.getSalaryMax());
+            dto.setSalaryRange(minStr + "-" + maxStr);
         } else {
             dto.setSalaryRange("面议");
         }
