@@ -203,6 +203,7 @@ public class JobApplicationServiceImpl extends ServiceImpl<JobApplicationMapper,
         application.setInterviewTime(dto.getInterviewTime());
         application.setInterviewAddress(dto.getInterviewAddress());
         application.setInterviewRemark(dto.getInterviewRemark());
+        application.setInterviewStatus(1);  // 待确认
         
         this.updateById(application);
     }
@@ -224,6 +225,7 @@ public class JobApplicationServiceImpl extends ServiceImpl<JobApplicationMapper,
         dto.setInterviewTime(application.getInterviewTime());
         dto.setInterviewAddress(application.getInterviewAddress());
         dto.setInterviewRemark(application.getInterviewRemark());
+        dto.setInterviewStatus(application.getInterviewStatus());
         
         // 填充职位信息
         JobPosition position = jobPositionMapper.selectById(application.getJobId());
@@ -236,6 +238,7 @@ public class JobApplicationServiceImpl extends ServiceImpl<JobApplicationMapper,
         if (company != null) {
             dto.setCompanyName(company.getCompanyName());
             dto.setCompanyLogo(company.getCompanyLogo());
+            dto.setCompanyUserId(company.getUserId());
         }
         
         // 填充简历信息
@@ -287,5 +290,85 @@ public class JobApplicationServiceImpl extends ServiceImpl<JobApplicationMapper,
                 .in(JobApplication::getId, ids)
                 .set(JobApplication::getStatus, status)
                 .update();
+    }
+    
+    /**
+     * 获取求职者的面试邀约列表
+     */
+    @Override
+    public IPage<JobApplicationDTO> getSeekerInterviews(Long userId, Integer page, Integer size, Integer interviewStatus) {
+        Page<JobApplication> pageParam = new Page<>(page, size);
+        
+        LambdaQueryWrapper<JobApplication> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(JobApplication::getUserId, userId);
+        wrapper.eq(JobApplication::getStatus, 3);  // 只查询已邀请面试的记录
+        wrapper.isNotNull(JobApplication::getInterviewTime);  // 必须有面试时间
+        
+        if (interviewStatus != null) {
+            wrapper.eq(JobApplication::getInterviewStatus, interviewStatus);
+        }
+        
+        wrapper.orderByDesc(JobApplication::getInterviewTime);
+        
+        IPage<JobApplication> applicationPage = this.page(pageParam, wrapper);
+        
+        // 转换为DTO
+        Page<JobApplicationDTO> resultPage = new Page<>(applicationPage.getCurrent(), applicationPage.getSize(), applicationPage.getTotal());
+        List<JobApplicationDTO> dtoList = applicationPage.getRecords().stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+        resultPage.setRecords(dtoList);
+        
+        return resultPage;
+    }
+    
+    /**
+     * 求职者接受面试邀请
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void acceptInterview(Long id, Long userId) {
+        JobApplication application = this.getById(id);
+        if (application == null) {
+            throw new BusinessException("投递记录不存在");
+        }
+        
+        // 验证权限：只能操作自己的投递记录
+        if (!application.getUserId().equals(userId)) {
+            throw new BusinessException("无权限操作");
+        }
+        
+        // 验证状态：只有待确认的面试邀请才能接受
+        if (application.getInterviewStatus() == null || application.getInterviewStatus() != 1) {
+            throw new BusinessException("该面试邀请状态不允许接受");
+        }
+        
+        application.setInterviewStatus(2);  // 已接受
+        this.updateById(application);
+    }
+    
+    /**
+     * 求职者拒绝面试邀请
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void rejectInterview(Long id, Long userId) {
+        JobApplication application = this.getById(id);
+        if (application == null) {
+            throw new BusinessException("投递记录不存在");
+        }
+        
+        // 验证权限：只能操作自己的投递记录
+        if (!application.getUserId().equals(userId)) {
+            throw new BusinessException("无权限操作");
+        }
+        
+        // 验证状态：只有待确认的面试邀请才能拒绝
+        if (application.getInterviewStatus() == null || application.getInterviewStatus() != 1) {
+            throw new BusinessException("该面试邀请状态不允许拒绝");
+        }
+        
+        application.setInterviewStatus(3);  // 已拒绝
+        this.updateById(application);
     }
 }

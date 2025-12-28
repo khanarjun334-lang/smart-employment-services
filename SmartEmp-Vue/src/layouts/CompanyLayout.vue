@@ -25,8 +25,8 @@
         <div class="header-right">
           <el-dropdown @command="handleCommand" trigger="click">
             <div class="user-info">
-              <el-avatar :size="32" class="user-avatar">
-                {{ userStore.username.charAt(0).toUpperCase() }}
+              <el-avatar :size="32" class="user-avatar" :src="avatarUrl || undefined">
+                <template v-if="!avatarUrl">{{ userStore.username.charAt(0).toUpperCase() }}</template>
               </el-avatar>
               <span class="username">{{ userStore.username }}</span>
               <el-icon><ArrowDown /></el-icon>
@@ -81,17 +81,20 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, onUnmounted } from 'vue'
+import { onMounted, ref, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, OfficeBuilding, SwitchButton } from '@element-plus/icons-vue'
-import { useUserStore } from '@/stores/user'
+import { useUserStore, getAvatarUrl } from '@/stores/user'
 import { companyChatApi } from '@/api/chat'
 
 const router = useRouter()
 const userStore = useUserStore()
 const unreadCount = ref(0)
 let unreadTimer: number | null = null
+
+// 计算头像URL
+const avatarUrl = computed(() => getAvatarUrl(userStore.userInfo?.avatar))
 
 onMounted(() => {
   userStore.initFromStorage()

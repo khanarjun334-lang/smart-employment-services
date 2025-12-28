@@ -18,7 +18,8 @@
           @click="selectSession(session)"
         >
           <div class="avatar">
-            {{ session.otherUserName?.charAt(0) }}
+            <img v-if="session.otherUserAvatar" :src="getAvatarUrl(session.otherUserAvatar)" alt="" />
+            <template v-else>{{ session.otherUserName?.charAt(0) }}</template>
           </div>
           <div class="session-info">
             <div class="session-top">
@@ -66,7 +67,16 @@
             :class="{ 'is-self': Number(msg.senderId) === currentUserId }"
           >
             <div class="msg-avatar" :class="{ 'self-avatar': Number(msg.senderId) === currentUserId }">
-              {{ msg.senderName?.charAt(0) }}
+              <!-- 自己的消息显示自己的头像 -->
+              <template v-if="Number(msg.senderId) === currentUserId">
+                <img v-if="myAvatarUrl" :src="myAvatarUrl" alt="" />
+                <template v-else>{{ currentUsername?.charAt(0) }}</template>
+              </template>
+              <!-- 对方的消息显示对方的头像 -->
+              <template v-else>
+                <img v-if="msg.senderAvatar" :src="getAvatarUrl(msg.senderAvatar)" alt="" />
+                <template v-else>{{ msg.senderName?.charAt(0) }}</template>
+              </template>
             </div>
             <div class="message-content">
               <div class="sender-name">{{ Number(msg.senderId) === currentUserId ? '我' : msg.senderName }}</div>
@@ -174,17 +184,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, nextTick, watch, reactive } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick, watch, reactive, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { seekerChatApi } from '@/api/chat'
 import request from '@/utils/request'
 import type { ChatSession, ChatMessage } from '@/types/chat'
+import { getAvatarUrl } from '@/stores/user'
 
 const route = useRoute()
 const router = useRouter()
 
 const currentUserId = ref<number>(0)
+const currentUsername = ref<string>('')
+const currentUserAvatar = ref<string>('')
 const sessions = ref<ChatSession[]>([])
 const currentSession = ref<ChatSession | null>(null)
 const currentSessionId = ref<number | null>(null)
@@ -212,6 +225,9 @@ const applyForm = reactive({
   resumeId: 0
 })
 
+// 计算当前用户头像URL
+const myAvatarUrl = computed(() => getAvatarUrl(currentUserAvatar.value))
+
 const emojiList = [
   '😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '😊',
   '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😋', '😛', '😜',
@@ -232,6 +248,26 @@ onMounted(() => {
   if (userId) {
     currentUserId.value = Number(userId)
     console.log('当前用户ID:', currentUserId.value)
+  }
+  
+  // 获取当前用户名
+  const storedUsername = localStorage.getItem('username')
+  if (storedUsername) {
+    currentUsername.value = storedUsername
+  }
+  
+  // 获取当前用户头像
+  const storedAvatar = localStorage.getItem('avatar')
+  if (storedAvatar) {
+    currentUserAvatar.value = storedAvatar
+  } else {
+    // 从API获取
+    request.get('/user/info').then(res => {
+      if (res.code === 200 && res.data?.avatar) {
+        currentUserAvatar.value = res.data.avatar
+        localStorage.setItem('avatar', res.data.avatar)
+      }
+    }).catch(e => console.error('获取头像失败', e))
   }
   
   // 获取从职位详情页传来的职位信息
@@ -641,6 +677,13 @@ const submitApply = async () => {
       font-size: 18px;
       font-weight: 600;
       flex-shrink: 0;
+      overflow: hidden;
+      
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
     }
     
     .session-info {
@@ -810,6 +853,13 @@ const submitApply = async () => {
         font-size: 16px;
         font-weight: 600;
         flex-shrink: 0;
+        overflow: hidden;
+        
+        img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
         
         &.self-avatar {
           background: linear-gradient(135deg, #67c23a, #4a9c2d);

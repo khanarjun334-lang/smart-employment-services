@@ -43,4 +43,19 @@ public interface JobApplicationService extends IService<JobApplication> {
      * 批量修改投递状态
      */
     void batchUpdateStatus(List<Long> ids, Integer status);
+    
+    /**
+     * 获取求职者的面试邀约列表
+     */
+    IPage<JobApplicationDTO> getSeekerInterviews(Long userId, Integer page, Integer size, Integer interviewStatus);
+    
+    /**
+     * 求职者接受面试邀请
+     */
+    void acceptInterview(Long id, Long userId);
+    
+    /**
+     * 求职者拒绝面试邀请
+     */
+    void rejectInterview(Long id, Long userId);
 }

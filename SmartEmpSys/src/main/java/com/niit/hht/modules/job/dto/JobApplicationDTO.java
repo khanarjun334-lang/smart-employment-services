@@ -37,10 +37,16 @@ public class JobApplicationDTO {
 
     private String interviewRemark;
 
+    /**
+     * 面试状态: 0-无面试, 1-待确认, 2-已接受, 3-已拒绝, 4-已完成, 5-已取消
+     */
+    private Integer interviewStatus;
+
     // 扩展字段（用于列表展示）
     private String jobTitle;  // 职位名称
     private String companyName;  // 企业名称
     private String companyLogo;  // 企业Logo
     private String resumeName;  // 简历名称
     private String seekerName;  // 求职者姓名
+    private Long companyUserId;  // 企业用户ID（用于聊天）
 }

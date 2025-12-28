@@ -266,25 +266,28 @@ CREATE TABLE `job_category` (
 
 -- 简历投递记录表
 CREATE TABLE `job_application` (
-    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '投递记录ID',
     `job_id` BIGINT NOT NULL COMMENT '职位ID',
     `user_id` BIGINT NOT NULL COMMENT '求职者用户ID',
     `resume_id` BIGINT NOT NULL COMMENT '简历ID',
     `company_id` BIGINT NOT NULL COMMENT '企业ID',
-    `status` TINYINT DEFAULT 1 COMMENT '状态:1-已投递,2-已查看,3-邀请面试,4-不合适,5-已录用',
+    `status` TINYINT DEFAULT 1 COMMENT '投递状态:1-已投递,2-已查看,3-邀请面试,4-不合适,5-已录用',
     `apply_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '投递时间',
     `view_time` DATETIME COMMENT '查看时间',
     `feedback` VARCHAR(500) COMMENT '企业反馈',
     `interview_time` DATETIME COMMENT '面试时间',
     `interview_address` VARCHAR(300) COMMENT '面试地址',
     `interview_remark` TEXT COMMENT '面试备注',
-    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
-    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `interview_status` TINYINT DEFAULT 0 COMMENT '面试状态:0-无面试,1-待确认,2-已接受,3-已拒绝,4-已完成,5-已取消',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     UNIQUE INDEX `idx_job_user` (`job_id`, `user_id`),
     INDEX `idx_user_id` (`user_id`),
     INDEX `idx_company_id` (`company_id`),
-    INDEX `idx_status` (`status`)
+    INDEX `idx_status` (`status`),
+    INDEX `idx_interview_status` (`interview_status`)
 ) COMMENT '简历投递记录表';
+
 
 -- 职位收藏表
 CREATE TABLE `job_collection` (

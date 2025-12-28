@@ -8,6 +8,31 @@
       </div>
     </transition>
 
+    <!-- 个人头像卡片 -->
+    <div class="page-card avatar-card">
+      <div class="card-header">
+        <h2>👤 个人头像</h2>
+      </div>
+      <div class="avatar-section">
+        <div class="avatar-preview">
+          <img v-if="userAvatar" :src="getFileUrl(userAvatar)" alt="头像" />
+          <span v-else class="avatar-placeholder">{{ username?.charAt(0)?.toUpperCase() }}</span>
+        </div>
+        <div class="avatar-info">
+          <p class="avatar-tip">设置个人头像，在聊天等场景中展示</p>
+          <div class="avatar-actions">
+            <button type="button" class="btn-upload" @click="triggerUpload('avatar')">
+              📷 {{ userAvatar ? '更换头像' : '上传头像' }}
+            </button>
+            <button v-if="userAvatar" type="button" class="btn-remove" @click="removeAvatar">
+              🗑️ 移除
+            </button>
+          </div>
+          <input ref="avatarInput" type="file" accept="image/*" style="display:none" @change="handleAvatarUpload" />
+        </div>
+      </div>
+    </div>
+
     <div class="page-card">
       <div class="card-header">
         <h2>企业信息</h2>
@@ -213,11 +238,18 @@
 import { ref, reactive, onMounted } from 'vue'
 import request from '@/utils/request'
 import { cityOptions } from '@/utils/dict'
+import { useUserStore } from '@/stores/user'
 
+const userStore = useUserStore()
 const logoInput = ref<HTMLInputElement>()
 const licenseInput = ref<HTMLInputElement>()
+const avatarInput = ref<HTMLInputElement>()
 const saving = ref(false)
 const submitting = ref(false)
+
+// 个人头像相关
+const userAvatar = ref('')
+const username = ref('')
 
 // Toast 提示
 const toast = reactive({
@@ -290,6 +322,7 @@ const getFileName = (url: string) => {
 
 const triggerUpload = (type: string) => {
   if (type === 'logo') logoInput.value?.click()
+  else if (type === 'avatar') avatarInput.value?.click()
   else licenseInput.value?.click()
 }
 
@@ -301,6 +334,59 @@ const handleLogoUpload = async (e: Event) => {
 const handleLicenseUpload = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (file) await uploadFile(file, 'license')
+}
+
+// 个人头像上传
+const handleAvatarUpload = async (e: Event) => {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  
+  const formData = new FormData()
+  formData.append('file', file)
+  try {
+    const res = await request.post('/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+    if (res.code === 200) {
+      const avatarUrl = res.data.url || res.data
+      // 更新用户头像
+      const updateRes = await request.put('/user/info', { avatar: avatarUrl })
+      if (updateRes.code === 200) {
+        userAvatar.value = avatarUrl
+        localStorage.setItem('avatar', avatarUrl)
+        userStore.setUserInfo({ ...userStore.userInfo, avatar: avatarUrl })
+        showToast('头像更新成功', 'success')
+      } else {
+        showToast(updateRes.message || '更新失败', 'error')
+      }
+    }
+  } catch { showToast('上传失败', 'error') }
+}
+
+const removeAvatar = async () => {
+  try {
+    const res = await request.put('/user/info', { avatar: '' })
+    if (res.code === 200) {
+      userAvatar.value = ''
+      localStorage.removeItem('avatar')
+      userStore.setUserInfo({ ...userStore.userInfo, avatar: '' })
+      showToast('头像已移除', 'success')
+    }
+  } catch { showToast('操作失败', 'error') }
+}
+
+const loadUserInfo = async () => {
+  username.value = localStorage.getItem('username') || ''
+  const storedAvatar = localStorage.getItem('avatar')
+  if (storedAvatar) {
+    userAvatar.value = storedAvatar
+  } else {
+    try {
+      const res = await request.get('/user/info')
+      if (res.code === 200 && res.data) {
+        userAvatar.value = res.data.avatar || ''
+        if (res.data.avatar) localStorage.setItem('avatar', res.data.avatar)
+      }
+    } catch (e) { console.error('获取用户信息失败', e) }
+  }
 }
 
 const uploadFile = async (file: File, type: string) => {
@@ -345,13 +431,98 @@ const handleSubmitVerify = async () => {
   finally { submitting.value = false }
 }
 
-onMounted(() => loadCompanyInfo())
+onMounted(() => {
+  loadCompanyInfo()
+  loadUserInfo()
+})
 </script>
 
 
 <style scoped lang="scss">
 .profile-page {
   padding: 20px;
+}
+
+// 个人头像卡片样式
+.avatar-card {
+  margin-bottom: 20px;
+  
+  .avatar-section {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 24px;
+  }
+  
+  .avatar-preview {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #67c23a, #4a9c2d);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(103, 194, 58, 0.3);
+    
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    
+    .avatar-placeholder {
+      font-size: 36px;
+      color: #fff;
+      font-weight: 600;
+    }
+  }
+  
+  .avatar-info {
+    flex: 1;
+    
+    .avatar-tip {
+      margin: 0 0 16px;
+      font-size: 14px;
+      color: #909399;
+    }
+    
+    .avatar-actions {
+      display: flex;
+      gap: 12px;
+    }
+    
+    .btn-upload, .btn-remove {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .btn-upload {
+      background: linear-gradient(135deg, #67c23a, #4a9c2d);
+      color: #fff;
+      
+      &:hover {
+        box-shadow: 0 4px 12px rgba(103, 194, 58, 0.4);
+      }
+    }
+    
+    .btn-remove {
+      background: #f5f7fa;
+      color: #909399;
+      border: 1px solid #dcdfe6;
+      
+      &:hover {
+        color: #f56c6c;
+        border-color: #f56c6c;
+        background: #fef0f0;
+      }
+    }
+  }
 }
 
 // Toast 提示样式

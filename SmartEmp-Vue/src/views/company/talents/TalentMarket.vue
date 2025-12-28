@@ -154,7 +154,7 @@
             <h4>📋 求职意向</h4>
             <div class="info-grid">
               <div class="info-item"><span class="label">期望职位:</span> {{ currentResume.expectedPosition || '-' }}</div>
-              <div class="info-item"><span class="label">期望薪资:</span> {{ currentResume.expectedSalary || '-' }}</div>
+              <div class="info-item"><span class="label">期望薪资:</span> {{ formatResumeSalary(currentResume) }}</div>
               <div class="info-item"><span class="label">期望城市:</span> {{ currentResume.expectedCity || '-' }}</div>
               <div class="info-item"><span class="label">到岗时间:</span> 随时</div>
             </div>
@@ -260,11 +260,27 @@ const getJobStatusClass = (status: number) => {
 
 const formatSalary = (talent: any) => {
   if (talent.expectedSalaryMin && talent.expectedSalaryMax) {
-    const min = talent.expectedSalaryMin >= 1000 ? `${talent.expectedSalaryMin / 1000}k` : talent.expectedSalaryMin
-    const max = talent.expectedSalaryMax >= 1000 ? `${talent.expectedSalaryMax / 1000}k` : talent.expectedSalaryMax
-    return `${min}-${max}`
+    // 数据库存储的是k为单位的数字，如48表示48k
+    return `${talent.expectedSalaryMin}k-${talent.expectedSalaryMax}k`
+  }
+  if (talent.expectedSalaryMin) {
+    return `${talent.expectedSalaryMin}k`
   }
   return '面议'
+}
+
+const formatResumeSalary = (resume: any) => {
+  // 简历可能有 expectedSalary 字符串字段，或者 expectedSalaryMin/Max 数字字段
+  if (resume.expectedSalary) {
+    return resume.expectedSalary
+  }
+  if (resume.expectedSalaryMin && resume.expectedSalaryMax) {
+    return `${resume.expectedSalaryMin}k-${resume.expectedSalaryMax}k`
+  }
+  if (resume.expectedSalaryMin) {
+    return `${resume.expectedSalaryMin}k`
+  }
+  return '-'
 }
 
 const getAvatarUrl = (avatar: string) => {

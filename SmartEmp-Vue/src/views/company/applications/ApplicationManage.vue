@@ -154,30 +154,37 @@
 
     <!-- 面试邀请弹窗 -->
     <div v-if="interviewVisible" class="modal-overlay" @click.self="interviewVisible = false">
-      <div class="modal-content">
+      <div class="modal-content interview-modal">
         <div class="modal-header">
-          <h2>邀请面试</h2>
+          <h2>📅 邀请面试</h2>
           <button class="close-btn" @click="interviewVisible = false">✕</button>
         </div>
         
         <div class="modal-body">
+          <div class="interview-info-banner">
+            <span class="job-name">{{ currentApplication?.jobTitle }}</span>
+            <span class="seeker-name">求职者：{{ currentApplication?.seekerName }}</span>
+          </div>
+          
           <div class="form-group">
-            <label>面试时间</label>
+            <label><span class="required">*</span> 面试时间</label>
             <input v-model="interviewForm.interviewTime" type="datetime-local" class="form-input" />
           </div>
           <div class="form-group">
-            <label>面试地点</label>
-            <input v-model="interviewForm.interviewAddress" type="text" class="form-input" placeholder="请输入面试地点" />
+            <label><span class="required">*</span> 面试地点</label>
+            <input v-model="interviewForm.interviewAddress" type="text" class="form-input" placeholder="请输入面试地点，如：公司会议室/线上面试" />
           </div>
           <div class="form-group">
-            <label>备注</label>
-            <textarea v-model="interviewForm.interviewRemark" class="form-textarea" rows="3" placeholder="面试相关要求或提示"></textarea>
+            <label>备注说明</label>
+            <textarea v-model="interviewForm.interviewRemark" class="form-textarea" rows="4" placeholder="请填写面试相关要求或提示，如：需携带材料、着装要求等"></textarea>
           </div>
         </div>
         
         <div class="modal-footer">
           <button class="btn-secondary" @click="interviewVisible = false">取消</button>
-          <button class="btn-primary" @click="submitInterview">发送邀请</button>
+          <button class="btn-primary" @click="submitInterview">
+            <span>📨</span> 发送邀请
+          </button>
         </div>
       </div>
     </div>
@@ -844,5 +851,83 @@ onMounted(() => handleSearch())
 .form-textarea {
   resize: vertical;
   min-height: 80px;
+}
+
+/* 面试邀请弹窗样式 */
+.interview-modal {
+  max-width: 520px;
+  
+  .modal-header {
+    background: linear-gradient(135deg, #67c23a, #4a9c2d);
+    border-radius: 12px 12px 0 0;
+    
+    h2 {
+      color: #fff;
+    }
+    
+    .close-btn {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      
+      &:hover {
+        background: rgba(255, 255, 255, 0.3);
+      }
+    }
+  }
+}
+
+.interview-info-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #f0f9eb, #e8f5e0);
+  border-radius: 8px;
+  margin-bottom: 24px;
+  border: 1px solid #e1f3d8;
+  
+  .job-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1a1a2e;
+  }
+  
+  .seeker-name {
+    font-size: 14px;
+    color: #67c23a;
+    font-weight: 500;
+  }
+}
+
+.form-group {
+  label {
+    .required {
+      color: #f56c6c;
+      margin-right: 4px;
+    }
+  }
+}
+
+.form-input, .form-textarea {
+  transition: all 0.2s;
+  
+  &:hover {
+    border-color: #c0c4cc;
+  }
+  
+  &:focus {
+    border-color: #67c23a;
+    box-shadow: 0 0 0 3px rgba(103, 194, 58, 0.1);
+  }
+}
+
+.btn-primary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  
+  span {
+    font-size: 16px;
+  }
 }
 </style>

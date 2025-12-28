@@ -299,6 +299,8 @@ const handleAvatarSuccess = async (response: any) => {
     // 更新用户头像到数据库
     try {
       await request.put('/user/info', { avatar: avatarUrl })
+      // 同步更新localStorage
+      localStorage.setItem('avatar', avatarUrl)
       ElMessage.success('头像更新成功')
     } catch (error) {
       console.error('保存头像失败:', error)

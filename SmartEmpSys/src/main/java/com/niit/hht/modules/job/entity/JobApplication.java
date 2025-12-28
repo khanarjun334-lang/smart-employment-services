@@ -36,6 +36,11 @@ public class JobApplication {
 
     private String interviewRemark;
 
+    /**
+     * 面试状态: 0-无面试, 1-待确认, 2-已接受, 3-已拒绝, 4-已完成, 5-已取消
+     */
+    private Integer interviewStatus;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

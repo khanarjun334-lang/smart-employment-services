@@ -58,4 +58,40 @@ public class JobApplicationSeekerController {
         JobApplicationDTO dto = jobApplicationService.getApplicationDetail(id, userId);
         return Result.success(dto);
     }
+    
+    /**
+     * 获取面试邀约列表
+     */
+    @ApiOperation("获取面试邀约列表")
+    @GetMapping("/interviews")
+    public Result<IPage<JobApplicationDTO>> getMyInterviews(
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer size,
+            @RequestParam(required = false) Integer status) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        IPage<JobApplicationDTO> result = jobApplicationService.getSeekerInterviews(userId, page, size, status);
+        return Result.success(result);
+    }
+    
+    /**
+     * 接受面试邀请
+     */
+    @ApiOperation("接受面试邀请")
+    @PutMapping("/interviews/{id}/accept")
+    public Result<String> acceptInterview(@PathVariable Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        jobApplicationService.acceptInterview(id, userId);
+        return Result.success("已接受面试邀请");
+    }
+    
+    /**
+     * 拒绝面试邀请
+     */
+    @ApiOperation("拒绝面试邀请")
+    @PutMapping("/interviews/{id}/reject")
+    public Result<String> rejectInterview(@PathVariable Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        jobApplicationService.rejectInterview(id, userId);
+        return Result.success("已拒绝面试邀请");
+    }
 }

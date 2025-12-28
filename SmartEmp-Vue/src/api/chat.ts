@@ -24,10 +24,10 @@ export const seekerChatApi = {
   },
 
   // 发送消息
-  sendMessage(sessionId: number, content: string, msgType = 1) {
+  sendMessage(sessionId: number, content: string, messageType = 1) {
     return request.post(`/chat/sessions/${sessionId}/messages`, {
       content,
-      msgType
+      msgType: messageType
     })
   },
 
@@ -73,10 +73,10 @@ export const companyChatApi = {
   },
 
   // 发送消息
-  sendMessage(sessionId: number, content: string, msgType = 1) {
+  sendMessage(sessionId: number, content: string, messageType = 1) {
     return request.post(`/company/chat/sessions/${sessionId}/messages`, {
       content,
-      msgType
+      msgType: messageType
     })
   },
 

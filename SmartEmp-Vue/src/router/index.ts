@@ -249,6 +249,12 @@ const router = createRouter({
           name: 'SeekerChatSession',
           component: () => import('@/views/seeker/chat/ChatPage.vue'),
           meta: { title: '消息', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'interviews',
+          name: 'SeekerInterviews',
+          component: () => import('@/views/seeker/interviews/InterviewList.vue'),
+          meta: { title: '面试邀约', allowedRoles: [UserType.SEEKER] }
         }
       ]
     },
