@@ -150,6 +150,34 @@
                 <el-option label="深圳" value="深圳" />
                 <el-option label="杭州" value="杭州" />
                 <el-option label="成都" value="成都" />
+                <el-option label="武汉" value="武汉" />
+                <el-option label="南京" value="南京" />
+                <el-option label="西安" value="西安" />
+                <el-option label="苏州" value="苏州" />
+                <el-option label="天津" value="天津" />
+                <el-option label="重庆" value="重庆" />
+                <el-option label="长沙" value="长沙" />
+                <el-option label="郑州" value="郑州" />
+                <el-option label="青岛" value="青岛" />
+                <el-option label="大连" value="大连" />
+                <el-option label="厦门" value="厦门" />
+                <el-option label="宁波" value="宁波" />
+                <el-option label="东莞" value="东莞" />
+                <el-option label="佛山" value="佛山" />
+                <el-option label="合肥" value="合肥" />
+                <el-option label="福州" value="福州" />
+                <el-option label="济南" value="济南" />
+                <el-option label="沈阳" value="沈阳" />
+                <el-option label="哈尔滨" value="哈尔滨" />
+                <el-option label="长春" value="长春" />
+                <el-option label="昆明" value="昆明" />
+                <el-option label="南宁" value="南宁" />
+                <el-option label="贵阳" value="贵阳" />
+                <el-option label="海口" value="海口" />
+                <el-option label="珠海" value="珠海" />
+                <el-option label="无锡" value="无锡" />
+                <el-option label="常州" value="常州" />
+                <el-option label="温州" value="温州" />
               </el-select>
             </el-form-item>
             

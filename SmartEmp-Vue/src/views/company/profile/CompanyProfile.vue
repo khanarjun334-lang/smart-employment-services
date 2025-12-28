@@ -70,6 +70,32 @@
                     <option value="成都">成都</option>
                     <option value="武汉">武汉</option>
                     <option value="南京">南京</option>
+                    <option value="西安">西安</option>
+                    <option value="苏州">苏州</option>
+                    <option value="天津">天津</option>
+                    <option value="重庆">重庆</option>
+                    <option value="长沙">长沙</option>
+                    <option value="郑州">郑州</option>
+                    <option value="青岛">青岛</option>
+                    <option value="大连">大连</option>
+                    <option value="厦门">厦门</option>
+                    <option value="宁波">宁波</option>
+                    <option value="东莞">东莞</option>
+                    <option value="佛山">佛山</option>
+                    <option value="合肥">合肥</option>
+                    <option value="福州">福州</option>
+                    <option value="济南">济南</option>
+                    <option value="沈阳">沈阳</option>
+                    <option value="哈尔滨">哈尔滨</option>
+                    <option value="长春">长春</option>
+                    <option value="昆明">昆明</option>
+                    <option value="南宁">南宁</option>
+                    <option value="贵阳">贵阳</option>
+                    <option value="海口">海口</option>
+                    <option value="珠海">珠海</option>
+                    <option value="无锡">无锡</option>
+                    <option value="常州">常州</option>
+                    <option value="温州">温州</option>
                   </select>
                 </div>
                 <div class="form-group">
