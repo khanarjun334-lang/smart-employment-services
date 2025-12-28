@@ -67,10 +67,10 @@
           v-for="category in categories" 
           :key="category.id"
           class="category-card"
-          @click="searchByCategory(category.name)"
+          @click="searchByCategory(category)"
         >
-          <el-icon :size="32" :color="category.color">
-            <component :is="category.icon" />
+          <el-icon :size="32" :color="getCategoryColor(category.name)">
+            <component :is="getCategoryIcon(category.name)" />
           </el-icon>
           <div class="category-name">{{ category.name }}</div>
           <div class="category-count">{{ category.count }} 个职位</div>
@@ -171,39 +171,46 @@ const searchKeyword = ref('')
 const hotTags = ref(['Java工程师', '前端开发', '产品经理', 'UI设计师', '数据分析'])
 
 // 招聘活动轮播
-const announcements = ref([
-  {
-    id: 1,
-    title: '春季校园招聘会',
-    description: '百家名企齐聚，提供优质岗位，诚邀优秀毕业生加入',
-    background: '#1a1a2e',
-    image: '/images/announcement1.png'
-  },
-  {
-    id: 2,
-    title: '互联网专场招聘',
-    description: '前沿技术岗位，高薪诚聘技术精英',
-    background: '#1a1a2e',
-    image: '/images/announcement2.png'
-  },
-  {
-    id: 3,
-    title: '名企实习生计划',
-    description: '提供系统培训，助力职业发展',
-    background: '#1a1a2e',
-    image: '/images/announcement3.png'
-  }
-])
+const announcements = ref<any[]>([])
 
 // 职位分类
-const categories = ref([
-  { id: 1, name: 'IT/互联网', icon: Monitor, color: '#409eff', count: 1250 },
-  { id: 2, name: '销售/客服', icon: Service, color: '#67c23a', count: 890 },
-  { id: 3, name: '市场/运营', icon: TrendCharts, color: '#e6a23c', count: 670 },
-  { id: 4, name: '产品/设计', icon: Management, color: '#f56c6c', count: 520 },
-  { id: 5, name: '金融/财务', icon: ShoppingCart, color: '#909399', count: 430 },
-  { id: 6, name: '数据分析', icon: DataAnalysis, color: '#c45656', count: 380 }
-])
+const categories = ref<any[]>([])
+
+// 分类图标映射
+const categoryIcons: Record<string, any> = {
+  'IT/互联网': Monitor,
+  '技术': Monitor,
+  '销售/客服': Service,
+  '销售': Service,
+  '市场/运营': TrendCharts,
+  '市场': TrendCharts,
+  '产品/设计': Management,
+  '设计': Management,
+  '金融/财务': ShoppingCart,
+  '财务': ShoppingCart,
+  '数据分析': DataAnalysis,
+  '行政': Service,
+  '人事': Management,
+  '运营': TrendCharts
+}
+
+// 分类颜色映射
+const categoryColors: Record<string, string> = {
+  'IT/互联网': '#409eff',
+  '技术': '#409eff',
+  '销售/客服': '#67c23a',
+  '销售': '#67c23a',
+  '市场/运营': '#e6a23c',
+  '市场': '#e6a23c',
+  '产品/设计': '#f56c6c',
+  '设计': '#f56c6c',
+  '金融/财务': '#909399',
+  '财务': '#909399',
+  '数据分析': '#c45656',
+  '行政': '#67c23a',
+  '人事': '#e6a23c',
+  '运营': '#409eff'
+}
 
 // 热门职位
 const hotJobs = ref<any[]>([])
@@ -228,10 +235,10 @@ const searchByTag = (tag: string) => {
   handleSearch()
 }
 
-const searchByCategory = (category: string) => {
+const searchByCategory = (category: any) => {
   router.push({
     path: '/seeker/jobs',
-    query: { category }
+    query: { categoryId: category.id, categoryName: category.name }
   })
 }
 
@@ -279,6 +286,47 @@ const formatTime = (time: string) => {
   return date.toLocaleDateString()
 }
 
+// 加载轮播公告
+const loadCarouselAnnouncements = async () => {
+  try {
+    const response = await request.get('/public/announcements/carousel', {
+      params: { limit: 5 }
+    })
+    if (response.code === 200 && response.data && response.data.length > 0) {
+      announcements.value = response.data.map((item: any) => ({
+        id: item.id,
+        title: item.title,
+        description: item.content ? item.content.substring(0, 50) + '...' : '',
+        background: '#1a1a2e',
+        image: item.coverImage ? getLogoUrl(item.coverImage) : '/images/announcement1.png'
+      }))
+    } else {
+      // 如果没有公告数据，使用默认数据
+      announcements.value = [
+        {
+          id: 0,
+          title: '欢迎使用智慧就业平台',
+          description: '海量优质岗位，助力您的职业发展',
+          background: '#1a1a2e',
+          image: '/images/announcement1.png'
+        }
+      ]
+    }
+  } catch (error) {
+    console.error('加载轮播公告失败:', error)
+    // 加载失败时使用默认数据
+    announcements.value = [
+      {
+        id: 0,
+        title: '欢迎使用智慧就业平台',
+        description: '海量优质岗位，助力您的职业发展',
+        background: '#1a1a2e',
+        image: '/images/announcement1.png'
+      }
+    ]
+  }
+}
+
 // 加载热门职位
 const loadHotJobs = async () => {
   try {
@@ -307,9 +355,49 @@ const loadRecommendCompanies = async () => {
   }
 }
 
+// 加载职位分类统计
+const loadCategoryStats = async () => {
+  try {
+    const response = await request.get('/public/job-categories/stats')
+    if (response.code === 200) {
+      categories.value = response.data || []
+    }
+  } catch (error) {
+    console.error('加载分类统计失败:', error)
+  }
+}
+
+// 获取分类图标
+const getCategoryIcon = (name: string) => {
+  // 尝试精确匹配
+  if (categoryIcons[name]) return categoryIcons[name]
+  // 尝试模糊匹配
+  for (const key of Object.keys(categoryIcons)) {
+    if (name.includes(key) || key.includes(name)) {
+      return categoryIcons[key]
+    }
+  }
+  return Monitor // 默认图标
+}
+
+// 获取分类颜色
+const getCategoryColor = (name: string) => {
+  // 尝试精确匹配
+  if (categoryColors[name]) return categoryColors[name]
+  // 尝试模糊匹配
+  for (const key of Object.keys(categoryColors)) {
+    if (name.includes(key) || key.includes(name)) {
+      return categoryColors[key]
+    }
+  }
+  return '#67c23a' // 默认颜色
+}
+
 onMounted(() => {
+  loadCarouselAnnouncements()
   loadHotJobs()
   loadRecommendCompanies()
+  loadCategoryStats()
 })
 </script>
 

@@ -1,5 +1,6 @@
 package com.niit.hht.modules.seeker.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.niit.hht.modules.seeker.entity.JobSeeker;
@@ -23,5 +24,13 @@ public class JobSeekerServiceImpl extends ServiceImpl<JobSeekerMapper, JobSeeker
         wrapper.in(JobSeeker::getId, ids)
                .set(JobSeeker::getJobStatus, jobStatus);
         this.update(wrapper);
+    }
+
+    @Override
+    public JobSeeker getByUserId(Long userId) {
+        return this.getOne(
+                new LambdaQueryWrapper<JobSeeker>()
+                        .eq(JobSeeker::getUserId, userId)
+        );
     }
 }

@@ -66,8 +66,14 @@
               <span>高校管理</span>
             </template>
             <el-menu-item index="/admin/university/list">高校列表</el-menu-item>
+            <el-menu-item index="/admin/university/verify">高校认证</el-menu-item>
             <el-menu-item index="/admin/university/employment">就业统计</el-menu-item>
           </el-sub-menu>
+
+          <el-menu-item index="/admin/announcement">
+            <el-icon><Bell /></el-icon>
+            <span>公告管理</span>
+          </el-menu-item>
         </template>
 
         <!-- 求职者菜单 -->
@@ -155,7 +161,7 @@ import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { 
   Setting, User, OfficeBuilding, Briefcase, School, 
-  Document, Position, Postcard, ArrowDown, SwitchButton, DataAnalysis
+  Document, Position, Postcard, ArrowDown, SwitchButton, DataAnalysis, Bell
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 

@@ -60,4 +60,9 @@ public interface ResumeService extends IService<Resume> {
      * 获取简历详情（企业端查看，不验证用户ID）
      */
     ResumeDTO getResumeDetailForCompany(Long resumeId);
+    
+    /**
+     * 获取用户的默认简历
+     */
+    Resume getDefaultByUserId(Long userId);
 }

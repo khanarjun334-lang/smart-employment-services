@@ -36,9 +36,11 @@ public class CompanySeekerController {
             @ApiParam("每页大小") @RequestParam(defaultValue = "10") long size,
             @ApiParam("企业名称(模糊查询)") @RequestParam(required = false) String companyName,
             @ApiParam("行业") @RequestParam(required = false) String industry,
+            @ApiParam("公司规模") @RequestParam(required = false) String scale,
             @ApiParam("城市") @RequestParam(required = false) String city) {
         
-        log.info("查询企业列表: page={}, size={}, companyName={}", page, size, companyName);
+        log.info("查询企业列表: page={}, size={}, companyName={}, industry={}, scale={}, city={}", 
+                page, size, companyName, industry, scale, city);
         
         Page<Company> p = new Page<>(page, size);
         LambdaQueryWrapper<Company> wrapper = new LambdaQueryWrapper<>();
@@ -50,7 +52,11 @@ public class CompanySeekerController {
             wrapper.like(Company::getCompanyName, companyName);
         }
         if (StringUtils.hasText(industry)) {
-            wrapper.eq(Company::getIndustry, industry);
+            // 行业支持模糊匹配
+            wrapper.like(Company::getIndustry, industry);
+        }
+        if (StringUtils.hasText(scale)) {
+            wrapper.eq(Company::getScale, scale);
         }
         if (StringUtils.hasText(city)) {
             wrapper.eq(Company::getCity, city);

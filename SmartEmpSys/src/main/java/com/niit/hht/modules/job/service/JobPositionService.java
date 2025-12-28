@@ -54,4 +54,9 @@ public interface JobPositionService extends IService<JobPosition> {
      * 根据用户ID获取企业ID
      */
     Long getCompanyIdByUserId(Long userId);
+
+    /**
+     * 统计指定分类及其子分类下的职位数量
+     */
+    int countByCategoryId(Long categoryId);
 }

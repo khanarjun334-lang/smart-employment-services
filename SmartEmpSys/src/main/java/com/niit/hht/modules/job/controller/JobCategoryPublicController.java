@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.niit.hht.common.result.Result;
 import com.niit.hht.modules.job.entity.JobCategory;
 import com.niit.hht.modules.job.service.JobCategoryService;
+import com.niit.hht.modules.job.service.JobPositionService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 public class JobCategoryPublicController {
 
     private final JobCategoryService jobCategoryService;
+    private final JobPositionService jobPositionService;
 
     /**
      * 获取所有启用的职位分类（树形结构）
@@ -82,6 +84,36 @@ public class JobCategoryPublicController {
         wrapper.orderByAsc(JobCategory::getSortOrder);
         List<JobCategory> categories = jobCategoryService.list(wrapper);
         return Result.success(categories);
+    }
+    
+    /**
+     * 获取分类及职位数量统计（用于首页展示）
+     */
+    @ApiOperation("获取分类及职位数量统计")
+    @GetMapping("/stats")
+    public Result<List<Map<String, Object>>> getCategoryStats() {
+        // 获取一级分类
+        LambdaQueryWrapper<JobCategory> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(JobCategory::getStatus, 1);
+        wrapper.eq(JobCategory::getParentId, 0);
+        wrapper.orderByAsc(JobCategory::getSortOrder);
+        List<JobCategory> topCategories = jobCategoryService.list(wrapper);
+        
+        List<Map<String, Object>> result = new ArrayList<>();
+        
+        for (JobCategory category : topCategories) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", category.getId());
+            item.put("name", category.getName());
+            
+            // 统计该分类及其子分类下的职位数量
+            int count = jobPositionService.countByCategoryId(category.getId());
+            item.put("count", count);
+            
+            result.add(item);
+        }
+        
+        return Result.success(result);
     }
     
     /**

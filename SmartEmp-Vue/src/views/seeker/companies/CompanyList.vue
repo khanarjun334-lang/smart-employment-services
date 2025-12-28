@@ -156,8 +156,10 @@ const industryOptions = [
   { label: '互联网', value: '互联网' },
   { label: '金融', value: '金融' },
   { label: '教育', value: '教育' },
-  { label: '制造业', value: '制造业' },
-  { label: '医疗健康', value: '医疗健康' }
+  { label: '制造业', value: '制造' },
+  { label: '医疗健康', value: '医疗' },
+  { label: '设计/广告', value: '设计' },
+  { label: '市场营销', value: '营销' }
 ]
 
 const scaleOptions = [

@@ -23,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -138,9 +140,13 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
             );
         }
         
-        // 职位分类
+        // 职位分类（包含子分类）
         if (searchDTO.getCategoryId() != null) {
-            wrapper.eq(JobPosition::getCategoryId, searchDTO.getCategoryId());
+            // 获取该分类及其所有子分类的ID
+            List<Long> categoryIds = new ArrayList<>();
+            categoryIds.add(searchDTO.getCategoryId());
+            collectChildCategoryIds(searchDTO.getCategoryId(), categoryIds);
+            wrapper.in(JobPosition::getCategoryId, categoryIds);
         }
         
         // 职位类型
@@ -360,6 +366,41 @@ public class JobPositionServiceImpl extends ServiceImpl<JobPositionMapper, JobPo
                 .eq(Company::getUserId, userId)
         );
         return company != null ? company.getId() : null;
+    }
+
+    /**
+     * 统计指定分类及其子分类下的职位数量
+     */
+    @Override
+    public int countByCategoryId(Long categoryId) {
+        // 获取该分类及其所有子分类的ID
+        List<Long> categoryIds = new ArrayList<>();
+        categoryIds.add(categoryId);
+        
+        // 递归获取所有子分类ID
+        collectChildCategoryIds(categoryId, categoryIds);
+        
+        // 统计这些分类下已发布的职位数量
+        LambdaQueryWrapper<JobPosition> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(JobPosition::getCategoryId, categoryIds);
+        wrapper.eq(JobPosition::getStatus, 1); // 只统计已发布的职位
+        
+        return (int) this.count(wrapper);
+    }
+    
+    /**
+     * 递归收集子分类ID
+     */
+    private void collectChildCategoryIds(Long parentId, List<Long> categoryIds) {
+        LambdaQueryWrapper<JobCategory> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(JobCategory::getParentId, parentId);
+        wrapper.eq(JobCategory::getStatus, 1);
+        
+        List<JobCategory> children = jobCategoryMapper.selectList(wrapper);
+        for (JobCategory child : children) {
+            categoryIds.add(child.getId());
+            collectChildCategoryIds(child.getId(), categoryIds);
+        }
     }
 
     /**

@@ -22,6 +22,14 @@
         </div>
         
         <div class="filter-item">
+          <span class="filter-label">分类</span>
+          <select v-model="searchForm.categoryId" class="filter-select">
+            <option :value="null">全部分类</option>
+            <option v-for="cat in categoryOptions" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+          </select>
+        </div>
+        
+        <div class="filter-item">
           <span class="filter-label">学历</span>
           <select v-model="searchForm.education" class="filter-select">
             <option value="">不限学历</option>
@@ -236,6 +244,7 @@ const searchForm = reactive({
   keyword: '',
   city: '',
   education: '',
+  categoryId: null as number | null,
   sortField: 'publishTime',
   sortOrder: 'desc'
 })
@@ -243,6 +252,9 @@ const searchForm = reactive({
 const jobList = ref<any[]>([])
 const total = ref(0)
 const loading = ref(false)
+
+// 分类选项
+const categoryOptions = ref<any[]>([])
 
 const detailVisible = ref(false)
 const currentJob = ref<any>(null)
@@ -322,6 +334,7 @@ const handleReset = () => {
     keyword: '',
     city: '',
     education: '',
+    categoryId: null,
     sortField: 'publishTime',
     sortOrder: 'desc'
   })
@@ -419,7 +432,32 @@ const handleChat = async (job: any) => {
   }
 }
 
+// 加载分类列表
+const loadCategories = async () => {
+  try {
+    const res = await request.get('/public/job-categories/list')
+    if (res.code === 200) {
+      categoryOptions.value = res.data || []
+    }
+  } catch (error) {
+    console.error('加载分类失败:', error)
+  }
+}
+
+// 初始化搜索参数（从路由获取）
+const initSearchParams = () => {
+  const route = router.currentRoute.value
+  if (route.query.keyword) {
+    searchForm.keyword = route.query.keyword as string
+  }
+  if (route.query.categoryId) {
+    searchForm.categoryId = Number(route.query.categoryId)
+  }
+}
+
 onMounted(() => {
+  loadCategories()
+  initSearchParams()
   handleSearch()
 })
 </script>

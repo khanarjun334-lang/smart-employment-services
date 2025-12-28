@@ -539,4 +539,17 @@ public class ResumeServiceImpl extends ServiceImpl<ResumeMapper, Resume> impleme
         BeanUtils.copyProperties(entity, dto);
         return dto;
     }
+
+    /**
+     * 获取用户的默认简历
+     */
+    @Override
+    public Resume getDefaultByUserId(Long userId) {
+        return this.getOne(
+                new LambdaQueryWrapper<Resume>()
+                        .eq(Resume::getUserId, userId)
+                        .eq(Resume::getIsDefault, 1)
+                        .eq(Resume::getStatus, 1)
+        );
+    }
 }

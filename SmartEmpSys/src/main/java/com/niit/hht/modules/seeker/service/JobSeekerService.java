@@ -13,4 +13,9 @@ public interface JobSeekerService extends IService<JobSeeker> {
      * @param jobStatus 求职状态值 (1:在职 2:离职 3:应届)
      */
     void batchUpdateJobStatus(List<Long> ids, Integer jobStatus);
+    
+    /**
+     * 根据用户ID获取求职者信息
+     */
+    JobSeeker getByUserId(Long userId);
 }

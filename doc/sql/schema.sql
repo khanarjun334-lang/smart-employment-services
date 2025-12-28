@@ -19,6 +19,11 @@ CREATE TABLE `sys_user` (
     `phone` VARCHAR(20) COMMENT '手机号',
     `avatar` VARCHAR(500) COMMENT '头像URL',
     `user_type` TINYINT NOT NULL COMMENT '用户类型:1-求职者,2-企业,3-高校,4-管理员',
+    `university_id` BIGINT NULL COMMENT '所属高校ID（学生账号绑定）',
+    `student_no` VARCHAR(50) NULL COMMENT '学号',
+    `major` VARCHAR(100) NULL COMMENT '专业',
+    `grade` VARCHAR(20) NULL COMMENT '年级/届（如：2024届）',
+    `class_name` VARCHAR(50) NULL COMMENT '班级',
     `status` TINYINT DEFAULT 1 COMMENT '状态:0-禁用,1-正常,2-待审核',
     `last_login_time` DATETIME COMMENT '最后登录时间',
     `last_login_ip` VARCHAR(50) COMMENT '最后登录IP',
@@ -27,8 +32,10 @@ CREATE TABLE `sys_user` (
     `deleted` TINYINT DEFAULT 0 COMMENT '逻辑删除:0-未删除,1-已删除',
     INDEX `idx_user_type` (`user_type`),
     INDEX `idx_phone` (`phone`),
-    INDEX `idx_status` (`status`)
+    INDEX `idx_status` (`status`),
+    INDEX `idx_university_id` (`university_id`)
 ) COMMENT '用户基础表';
+
 
 -- 求职者信息表
 CREATE TABLE `job_seeker` (
@@ -98,7 +105,7 @@ CREATE TABLE `company` (
 -- 高校信息表
 CREATE TABLE `university` (
     `id` BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '高校ID',
-    `user_id` BIGINT NOT NULL COMMENT '用户ID',
+    `user_id` BIGINT NOT NULL COMMENT '用户ID（高校账号）',
     `university_name` VARCHAR(200) NOT NULL COMMENT '学校名称',
     `university_code` VARCHAR(20) COMMENT '学校代码',
     `university_type` VARCHAR(50) COMMENT '学校类型:985/211/普通本科/专科',
@@ -106,15 +113,21 @@ CREATE TABLE `university` (
     `city` VARCHAR(50) COMMENT '所在城市',
     `address` VARCHAR(300) COMMENT '学校地址',
     `website` VARCHAR(200) COMMENT '学校官网',
+    `logo` VARCHAR(500) COMMENT '学校Logo',
     `contact_person` VARCHAR(50) COMMENT '联系人',
     `contact_phone` VARCHAR(20) COMMENT '联系电话',
     `description` TEXT COMMENT '学校简介',
-    `verify_status` TINYINT DEFAULT 0 COMMENT '认证状态',
-    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
-    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `license_cert` VARCHAR(500) COMMENT '办学许可证/资质证明',
+    `verify_status` TINYINT DEFAULT 0 COMMENT '认证状态:0-未认证,1-认证中,2-已认证,3-认证失败',
+    `verify_time` DATETIME COMMENT '认证时间',
+    `verify_remark` VARCHAR(500) COMMENT '审核备注',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     UNIQUE INDEX `idx_user_id` (`user_id`),
-    INDEX `idx_university_name` (`university_name`)
+    INDEX `idx_university_name` (`university_name`),
+    INDEX `idx_verify_status` (`verify_status`)
 ) COMMENT '高校信息表';
+
 
 -- 简历主表
 CREATE TABLE `resume` (

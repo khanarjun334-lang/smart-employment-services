@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
 import SeekerLayout from '@/layouts/SeekerLayout.vue'
 import CompanyLayout from '@/layouts/CompanyLayout.vue'
+import UniversityLayout from '@/layouts/UniversityLayout.vue'
 import { ElMessage } from 'element-plus'
 
 /**
@@ -163,10 +164,22 @@ const router = createRouter({
           meta: { title: '高校列表', allowedRoles: [UserType.ADMIN] }
         },
         {
+          path: 'university/verify',
+          name: 'UniversityVerify',
+          component: () => import('@/views/university/verify/index.vue'),
+          meta: { title: '高校认证', allowedRoles: [UserType.ADMIN] }
+        },
+        {
           path: 'university/employment',
           name: 'UniversityEmployment',
           component: () => import('@/views/university/employment/index.vue'),
           meta: { title: '就业统计', allowedRoles: [UserType.ADMIN] }
+        },
+        {
+          path: 'announcement',
+          name: 'AnnouncementManage',
+          component: () => import('@/views/admin/announcement/index.vue'),
+          meta: { title: '公告管理', allowedRoles: [UserType.ADMIN] }
         }
       ]
     },
@@ -213,6 +226,12 @@ const router = createRouter({
           name: 'SeekerAnnouncements',
           component: () => import('@/views/seeker/announcements/AnnouncementList.vue'),
           meta: { title: '招聘公告', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'announcements/:id',
+          name: 'SeekerAnnouncementDetail',
+          component: () => import('@/views/seeker/announcements/AnnouncementDetail.vue'),
+          meta: { title: '公告详情', allowedRoles: [UserType.SEEKER] }
         },
         {
           path: 'profile',
@@ -308,7 +327,7 @@ const router = createRouter({
     // ========== 高校端页面 ==========
     {
       path: '/university',
-      component: MainLayout,
+      component: UniversityLayout,
       redirect: '/university/dashboard',
       meta: { requiresAuth: true, allowedRoles: [UserType.UNIVERSITY] },
       children: [
@@ -317,6 +336,30 @@ const router = createRouter({
           name: 'UniversityDashboard',
           component: () => import('@/views/university/dashboard/index.vue'),
           meta: { title: '数据看板', allowedRoles: [UserType.UNIVERSITY] }
+        },
+        {
+          path: 'students',
+          name: 'UniversityStudents',
+          component: () => import('@/views/university/students/index.vue'),
+          meta: { title: '学生管理', allowedRoles: [UserType.UNIVERSITY] }
+        },
+        {
+          path: 'monitor',
+          name: 'UniversityMonitor',
+          component: () => import('@/views/university/monitor/index.vue'),
+          meta: { title: '求职监控', allowedRoles: [UserType.UNIVERSITY] }
+        },
+        {
+          path: 'cooperation',
+          name: 'UniversityCooperation',
+          component: () => import('@/views/university/cooperation/index.vue'),
+          meta: { title: '校企合作', allowedRoles: [UserType.UNIVERSITY] }
+        },
+        {
+          path: 'profile',
+          name: 'UniversityProfile',
+          component: () => import('@/views/university/profile/index.vue'),
+          meta: { title: '高校信息', allowedRoles: [UserType.UNIVERSITY] }
         }
       ]
     },

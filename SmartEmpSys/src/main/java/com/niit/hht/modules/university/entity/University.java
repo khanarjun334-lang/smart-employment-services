@@ -36,7 +36,20 @@ public class University {
 
     private String description;
 
+    /** 学校Logo */
+    private String logo;
+
+    /** 办学许可证/资质证明 */
+    private String licenseCert;
+
+    /** 认证状态: 0-未认证,1-认证中,2-已认证,3-认证失败 */
     private Integer verifyStatus;
+
+    /** 认证时间 */
+    private LocalDateTime verifyTime;
+
+    /** 审核备注 */
+    private String verifyRemark;
 
     private LocalDateTime createTime;
 
