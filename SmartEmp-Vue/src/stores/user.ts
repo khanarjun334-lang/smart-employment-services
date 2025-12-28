@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useRouter } from 'vue-router'
+import request from '@/utils/request'
 
 /**
  * 用户角色类型
@@ -22,6 +23,15 @@ export interface UserInfo {
   avatar?: string
   email?: string
   phone?: string
+}
+
+/**
+ * 获取头像完整URL
+ */
+export function getAvatarUrl(avatar?: string): string {
+  if (!avatar) return ''
+  if (avatar.startsWith('http')) return avatar
+  return `http://localhost:8080${avatar}`
 }
 
 /**
@@ -104,23 +114,39 @@ export const useUserStore = defineStore('user', () => {
     localStorage.removeItem('userId')
     localStorage.removeItem('username')
     localStorage.removeItem('userType')
+    localStorage.removeItem('avatar')
   }
 
   /**
    * 初始化用户信息（从localStorage恢复）
    */
-  function initFromStorage() {
+  async function initFromStorage() {
     const storedToken = localStorage.getItem('token')
     const storedUserId = localStorage.getItem('userId')
     const storedUsername = localStorage.getItem('username')
     const storedUserType = localStorage.getItem('userType')
+    const storedAvatar = localStorage.getItem('avatar')
     
     if (storedToken && storedUserId && storedUsername && storedUserType) {
       token.value = storedToken
       userInfo.value = {
         id: parseInt(storedUserId),
         username: storedUsername,
-        userType: parseInt(storedUserType) as UserType
+        userType: parseInt(storedUserType) as UserType,
+        avatar: storedAvatar || undefined
+      }
+      
+      // 如果没有缓存头像，从API获取
+      if (!storedAvatar) {
+        try {
+          const res: any = await request.get('/user/info')
+          if (res.code === 200 && res.data?.avatar) {
+            userInfo.value.avatar = res.data.avatar
+            localStorage.setItem('avatar', res.data.avatar)
+          }
+        } catch (e) {
+          console.error('获取用户头像失败', e)
+        }
       }
     }
   }
