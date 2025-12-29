@@ -55,6 +55,9 @@
           <button class="action-btn primary" @click="handleEdit(resume)">
             <span>✏️</span> 编辑
           </button>
+          <button class="action-btn" @click="handleDownload(resume)">
+            <span>⬇️</span> 下载
+          </button>
           <button v-if="resume.isDefault !== 1" class="action-btn" @click="handleSetDefault(resume.id)">
             <span>⭐</span> 设为默认
           </button>
@@ -143,6 +146,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '@/utils/request'
+import { downloadResumePdf } from '@/api/seeker/resume'
 
 const router = useRouter()
 const resumeList = ref<any[]>([])
@@ -223,6 +227,17 @@ const handleUseTemplate = async (template: any) => {
 // 编辑简历
 const handleEdit = (resume: any) => {
   router.push(`/seeker/resume/edit/${resume.id}`)
+}
+
+// 下载简历PDF
+const handleDownload = async (resume: any) => {
+  try {
+    showToast('正在生成PDF...')
+    await downloadResumePdf(resume.id, resume.resumeName || '简历')
+    showToast('下载成功')
+  } catch (error: any) {
+    showToast(error.message || '下载失败', 'error')
+  }
 }
 
 // 设为默认

@@ -13,7 +13,7 @@
       </div>
       <div class="right-section">
         <el-button @click="handleSave">保存</el-button>
-        <el-button type="primary" @click="handleDownload">
+        <el-button type="primary" @click="handleDownload" :loading="downloading">
           <el-icon><Download /></el-icon>
           下载
         </el-button>
@@ -338,11 +338,13 @@ import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Download, ArrowUp, Plus, Delete, Camera, Message, Phone } from '@element-plus/icons-vue'
 import request from '@/utils/request'
+import { downloadResumePdf } from '@/api/seeker/resume'
 
 const router = useRouter()
 const route = useRoute()
 const isEdit = ref(false)
 const resumeId = ref<number | null>(null)
+const downloading = ref(false)
 
 // A4纸张尺寸（96dpi）
 const A4_WIDTH = 794
@@ -613,51 +615,20 @@ const handleSave = async () => {
 }
 
 const handleDownload = async () => {
-  ElMessage.info('正在生成PDF，请稍候...')
+  // 如果简历未保存，先保存
+  if (!resumeId.value) {
+    ElMessage.warning('请先保存简历')
+    return
+  }
   
+  downloading.value = true
   try {
-    // 动态导入 html2pdf.js
-    const html2pdf = (await import('html2pdf.js')).default
-    
-    // 创建临时容器
-    const container = document.createElement('div')
-    container.innerHTML = generatePrintHTML()
-    container.style.position = 'absolute'
-    container.style.left = '-9999px'
-    container.style.top = '0'
-    document.body.appendChild(container)
-    
-    // 获取所有页面
-    const pages = container.querySelectorAll('.a4-page')
-    
-    // 配置选项
-    const opt = {
-      margin: 0,
-      filename: `${form.resumeName || '简历'}.pdf`,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { 
-        scale: 2,
-        useCORS: true,
-        logging: false
-      },
-      jsPDF: { 
-        unit: 'mm', 
-        format: 'a4', 
-        orientation: 'portrait' 
-      },
-      pagebreak: { mode: 'avoid-all' }
-    }
-    
-    // 生成PDF
-    await html2pdf().set(opt).from(container.querySelector('.pdf-container')).save()
-    
-    // 清理临时容器
-    document.body.removeChild(container)
-    
-    ElMessage.success('PDF下载成功')
-  } catch (error) {
-    console.error('PDF生成失败:', error)
-    ElMessage.error('PDF生成失败，请重试')
+    await downloadResumePdf(resumeId.value, form.resumeName || '简历')
+    ElMessage.success('下载成功')
+  } catch (error: any) {
+    ElMessage.error(error.message || '下载失败')
+  } finally {
+    downloading.value = false
   }
 }
 
@@ -1323,5 +1294,11 @@ onMounted(async () => {
 @media (max-width: 1024px) {
   .main-content { flex-direction: column; }
   .edit-panel, .preview-panel { width: 100%; height: 50vh; }
+}
+
+// PDF预览弹窗
+.pdf-dialog-content {
+  height: 70vh;
+  min-height: 500px;
 }
 </style>
