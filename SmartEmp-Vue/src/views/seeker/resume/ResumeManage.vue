@@ -187,6 +187,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessageBox } from 'element-plus'
 import request from '@/utils/request'
 import { downloadResumePdf, parseResumePdf, aiReviewResume } from '@/api/seeker/resume'
 
@@ -373,14 +374,21 @@ const handleSetDefault = async (id: number) => {
 
 // 删除简历
 const handleDelete = async (id: number) => {
-  if (!confirm('确定要删除这份简历吗？删除后无法恢复')) return
   try {
+    await ElMessageBox.confirm('确定要删除这份简历吗？删除后无法恢复', '删除确认', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+      draggable: true
+    })
     const response = await request.delete(`/seeker/resumes/${id}`)
     if (response.code === 200) {
       showToast('删除成功')
       loadResumeList()
     }
   } catch (error: any) {
+    // 用户点击取消时不显示错误
+    if (error === 'cancel') return
     showToast(error.response?.data?.message || '删除失败', 'error')
   }
 }

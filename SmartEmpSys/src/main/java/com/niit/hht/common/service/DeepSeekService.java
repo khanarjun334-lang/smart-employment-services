@@ -62,8 +62,8 @@ public class DeepSeekService {
             
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("model", model);
-            requestBody.put("temperature", 0.3);
-            requestBody.put("max_tokens", 4096);
+            requestBody.put("temperature", 0.2);  // 降低温度，提高响应速度和一致性
+            requestBody.put("max_tokens", 2048);  // 减少token数量，加快响应
             
             List<Map<String, String>> messages = new ArrayList<>();
             if (systemPrompt != null && !systemPrompt.isEmpty()) {

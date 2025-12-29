@@ -157,6 +157,23 @@
       </div>
     </el-dialog>
 
+    <!-- PDF解析加载弹窗 -->
+    <el-dialog
+      v-model="parseLoadingVisible"
+      title="📄 PDF简历解析"
+      width="400px"
+      :close-on-click-modal="false"
+      :show-close="false"
+    >
+      <div class="review-dialog-content">
+        <div class="loading-state">
+          <div class="loading-spinner"></div>
+          <p>AI正在解析您的PDF简历，请稍候...</p>
+          <p class="loading-tip">解析时间取决于简历内容长度，通常需要10-30秒</p>
+        </div>
+      </div>
+    </el-dialog>
+
     <!-- 主内容区 -->
     <div class="main-content">
       <!-- 左侧编辑区 - 独立滚动 -->
@@ -502,6 +519,7 @@ const reviewContent = ref('')
 const pdfInputRef = ref<HTMLInputElement | null>(null)
 const parsing = ref(false)
 const parseResultVisible = ref(false)
+const parseLoadingVisible = ref(false)  // 新增：解析加载弹窗
 const parsedData = ref<ParsedResumeDTO | null>(null)
 const importMode = ref<'replace' | 'append'>('replace')
 
@@ -875,6 +893,7 @@ const handlePdfFileChange = async (event: Event) => {
   }
   
   parsing.value = true
+  parseLoadingVisible.value = true  // 显示加载弹窗
   try {
     const res = await parseResumePdf(file)
     if (res.code === 200 && res.data) {
@@ -887,6 +906,7 @@ const handlePdfFileChange = async (event: Event) => {
     ElMessage.error(error.message || '解析失败，请检查PDF文件')
   } finally {
     parsing.value = false
+    parseLoadingVisible.value = false  // 隐藏加载弹窗
   }
 }
 
@@ -1944,6 +1964,12 @@ onMounted(async () => {
       margin-top: 20px;
       color: #909399;
       font-size: 14px;
+    }
+    
+    .loading-tip {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #c0c4cc;
     }
   }
   

@@ -29,58 +29,15 @@ public class ResumePdfParseServiceImpl implements ResumePdfParseService {
     private final ObjectMapper objectMapper = new ObjectMapper();
     
     private static final String SYSTEM_PROMPT = 
-        "你是一个专业的简历解析助手。请从用户提供的简历文本中提取结构化信息，并以JSON格式返回。\n\n" +
-        "请严格按照以下JSON格式返回，不要添加任何其他内容:\n" +
-        "{\n" +
-        "    \"realName\": \"姓名\",\n" +
-        "    \"phone\": \"手机号码\",\n" +
-        "    \"email\": \"邮箱地址\",\n" +
-        "    \"expectedPosition\": \"期望职位\",\n" +
-        "    \"expectedSalary\": \"期望薪资\",\n" +
-        "    \"expectedCity\": \"期望城市\",\n" +
-        "    \"summary\": \"自我评价/个人简介的完整内容\",\n" +
-        "    \"educations\": [\n" +
-        "        {\n" +
-        "            \"schoolName\": \"学校名称\",\n" +
-        "            \"major\": \"专业\",\n" +
-        "            \"degree\": \"学历(大专/本科/硕士/博士)\",\n" +
-        "            \"startDate\": \"开始时间(格式:2020-09)\",\n" +
-        "            \"endDate\": \"结束时间(格式:2024-06)\"\n" +
-        "        }\n" +
-        "    ],\n" +
-        "    \"workExperiences\": [\n" +
-        "        {\n" +
-        "            \"companyName\": \"公司名称\",\n" +
-        "            \"position\": \"职位\",\n" +
-        "            \"startDate\": \"开始时间(格式:2020-09)\",\n" +
-        "            \"endDate\": \"结束时间(格式:2024-06，如果是至今则为null)\",\n" +
-        "            \"isCurrent\": 0,\n" +
-        "            \"description\": \"工作描述\"\n" +
-        "        }\n" +
-        "    ],\n" +
-        "    \"projects\": [\n" +
-        "        {\n" +
-        "            \"projectName\": \"项目名称\",\n" +
-        "            \"role\": \"担任角色\",\n" +
-        "            \"startDate\": \"开始时间(格式:2020-09)\",\n" +
-        "            \"endDate\": \"结束时间(格式:2024-06)\",\n" +
-        "            \"description\": \"项目描述，包括项目简介、技术栈、主要职责和亮点\"\n" +
-        "        }\n" +
-        "    ],\n" +
-        "    \"skills\": [\n" +
-        "        {\n" +
-        "            \"skillName\": \"技能名称\",\n" +
-        "            \"level\": \"熟练程度(了解/熟悉/熟练/精通)\",\n" +
-        "            \"description\": \"技能描述(重要！必须填写)，从简历中提取该技能的使用经验、应用场景、掌握程度说明等\"\n" +
-        "        }\n" +
-        "    ]\n" +
-        "}\n\n" +
-        "注意事项:\n" +
-        "1. 如果某个字段在简历中找不到，设为null或空字符串\n" +
-        "2. 日期格式统一为 YYYY-MM\n" +
-        "3. 项目描述要完整，包含项目简介、使用的技术栈、主要职责\n" +
-        "4. 【重要】技能描述必须填写！从简历的技能特长、项目经历、工作经历中提取该技能的使用经验和应用场景。如果简历中有\"熟练使用XXX进行YYY\"这样的描述，请提取到对应技能的description字段\n" +
-        "5. 只返回JSON，不要有任何解释文字";
+        "你是简历解析助手。从简历文本提取结构化信息，返回JSON格式。\n\n" +
+        "JSON格式:\n" +
+        "{\"realName\":\"姓名\",\"phone\":\"手机\",\"email\":\"邮箱\",\"expectedPosition\":\"期望职位\"," +
+        "\"expectedSalary\":\"期望薪资\",\"expectedCity\":\"期望城市\",\"summary\":\"自我评价\"," +
+        "\"educations\":[{\"schoolName\":\"学校\",\"major\":\"专业\",\"degree\":\"学历\",\"startDate\":\"YYYY-MM\",\"endDate\":\"YYYY-MM\"}]," +
+        "\"workExperiences\":[{\"companyName\":\"公司\",\"position\":\"职位\",\"startDate\":\"YYYY-MM\",\"endDate\":\"YYYY-MM或null\",\"isCurrent\":0,\"description\":\"工作描述\"}]," +
+        "\"projects\":[{\"projectName\":\"项目\",\"role\":\"角色\",\"startDate\":\"YYYY-MM\",\"endDate\":\"YYYY-MM\",\"description\":\"项目描述\"}]," +
+        "\"skills\":[{\"skillName\":\"技能\",\"level\":\"了解/熟悉/熟练/精通\",\"description\":\"技能使用经验\"}]}\n\n" +
+        "注意:找不到的字段设为null，日期格式YYYY-MM，技能描述必填，只返回JSON";
 
     @Override
     public ParsedResumeDTO parsePdfResume(MultipartFile file) {
