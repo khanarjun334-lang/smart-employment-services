@@ -260,11 +260,14 @@ const getJobStatusClass = (status: number) => {
 
 const formatSalary = (talent: any) => {
   if (talent.expectedSalaryMin && talent.expectedSalaryMax) {
-    // 数据库存储的是k为单位的数字，如48表示48k
-    return `${talent.expectedSalaryMin}k-${talent.expectedSalaryMax}k`
+    // 数据库存储的是元为单位，需要转换为k（千）
+    const minK = Math.round(talent.expectedSalaryMin / 1000)
+    const maxK = Math.round(talent.expectedSalaryMax / 1000)
+    return `${minK}k-${maxK}k`
   }
   if (talent.expectedSalaryMin) {
-    return `${talent.expectedSalaryMin}k`
+    const minK = Math.round(talent.expectedSalaryMin / 1000)
+    return `${minK}k`
   }
   return '面议'
 }
@@ -275,10 +278,14 @@ const formatResumeSalary = (resume: any) => {
     return resume.expectedSalary
   }
   if (resume.expectedSalaryMin && resume.expectedSalaryMax) {
-    return `${resume.expectedSalaryMin}k-${resume.expectedSalaryMax}k`
+    // 数据库存储的是元为单位，需要转换为k（千）
+    const minK = Math.round(resume.expectedSalaryMin / 1000)
+    const maxK = Math.round(resume.expectedSalaryMax / 1000)
+    return `${minK}k-${maxK}k`
   }
   if (resume.expectedSalaryMin) {
-    return `${resume.expectedSalaryMin}k`
+    const minK = Math.round(resume.expectedSalaryMin / 1000)
+    return `${minK}k`
   }
   return '-'
 }

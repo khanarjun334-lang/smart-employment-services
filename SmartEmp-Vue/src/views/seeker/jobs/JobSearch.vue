@@ -190,6 +190,14 @@
         
         <div class="modal-footer">
           <button class="btn-secondary" @click="detailVisible = false">关闭</button>
+          <button 
+            class="btn-collect" 
+            :class="{ collected: isCollected }"
+            :disabled="collectLoading"
+            @click="toggleCollect"
+          >
+            {{ isCollected ? '⭐ 已收藏' : '☆ 收藏' }}
+          </button>
           <button class="btn-chat" @click="handleChat(currentJob)">💬 立即沟通</button>
           <button class="btn-primary" @click="handleApply(currentJob)">📤 立即投递</button>
         </div>
@@ -232,8 +240,10 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/utils/request'
 import { seekerChatApi } from '@/api/chat'
+import { collectJob, uncollectJob, checkCollected } from '@/api/seeker/collection'
 import { cityOptions, educationOptions } from '@/utils/dict'
 
 const router = useRouter()
@@ -258,6 +268,8 @@ const categoryOptions = ref<any[]>([])
 
 const detailVisible = ref(false)
 const currentJob = ref<any>(null)
+const isCollected = ref(false)
+const collectLoading = ref(false)
 
 const applyVisible = ref(false)
 const applyForm = reactive({
@@ -354,9 +366,51 @@ const viewJobDetail = async (id: number) => {
     if (res.code === 200) {
       currentJob.value = res.data
       detailVisible.value = true
+      // 检查是否已收藏
+      checkJobCollected(id)
     }
   } catch (error) {
     console.error('获取详情失败:', error)
+  }
+}
+
+// 检查职位是否已收藏
+const checkJobCollected = async (jobId: number) => {
+  try {
+    const res = await checkCollected(jobId)
+    if (res.code === 200) {
+      isCollected.value = res.data
+    }
+  } catch (error) {
+    // 如果接口不存在，默认未收藏
+    isCollected.value = false
+  }
+}
+
+// 切换收藏状态
+const toggleCollect = async () => {
+  if (!currentJob.value || collectLoading.value) return
+  
+  collectLoading.value = true
+  try {
+    if (isCollected.value) {
+      const res = await uncollectJob(currentJob.value.id)
+      if (res.code === 200) {
+        isCollected.value = false
+        ElMessage.success('已取消收藏')
+      }
+    } else {
+      const res = await collectJob(currentJob.value.id)
+      if (res.code === 200) {
+        isCollected.value = true
+        ElMessage.success('收藏成功')
+      }
+    }
+  } catch (error) {
+    console.error('收藏操作失败:', error)
+    ElMessage.error('操作失败，请重试')
+  } finally {
+    collectLoading.value = false
   }
 }
 
@@ -373,9 +427,13 @@ const handleApply = async (job: any) => {
       resumeList.value = res.data.records || []
       
       if (resumeList.value.length === 0) {
-        if (confirm('您还没有简历，是否前往创建?')) {
+        ElMessageBox.confirm('您还没有简历，是否前往创建?', '提示', {
+          confirmButtonText: '去创建',
+          cancelButtonText: '取消',
+          type: 'warning'
+        }).then(() => {
           router.push('/seeker/resume')
-        }
+        }).catch(() => {})
         return
       }
       
@@ -394,18 +452,18 @@ const handleApply = async (job: any) => {
 // 提交投递
 const submitApply = async () => {
   if (!applyForm.resumeId) {
-    alert('请选择简历')
+    ElMessage.warning('请选择简历')
     return
   }
   
   try {
     const res = await request.post('/seeker/applications', applyForm)
     if (res.code === 200) {
-      alert('投递成功')
+      ElMessage.success('投递成功')
       applyVisible.value = false
       detailVisible.value = false
     } else {
-      alert(res.message || '投递失败')
+      ElMessage.error(res.message || '投递失败')
     }
   } catch (error) {
     console.error('投递失败:', error)
@@ -415,7 +473,7 @@ const submitApply = async () => {
 // 发起聊天
 const handleChat = async (job: any) => {
   if (!job || !job.publisherId) {
-    alert('无法获取企业信息')
+    ElMessage.warning('无法获取企业信息')
     return
   }
   
@@ -425,7 +483,7 @@ const handleChat = async (job: any) => {
       detailVisible.value = false
       router.push(`/seeker/chat/${res.data.id}`)
     } else {
-      alert(res.msg || '创建会话失败')
+      ElMessage.error(res.msg || '创建会话失败')
     }
   } catch (error) {
     console.error('创建会话失败:', error)
@@ -1055,6 +1113,37 @@ onMounted(() => {
     &:hover {
       transform: translateY(-1px);
       box-shadow: 0 4px 12px rgba(64, 158, 255, 0.4);
+    }
+  }
+  
+  .btn-collect {
+    padding: 10px 24px;
+    background: #fff;
+    border: 1px solid #e6a23c;
+    border-radius: 8px;
+    color: #e6a23c;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    
+    &:hover {
+      background: #fdf6ec;
+    }
+    
+    &.collected {
+      background: linear-gradient(135deg, #e6a23c, #cf9236);
+      border-color: transparent;
+      color: #fff;
+      
+      &:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(230, 162, 60, 0.4);
+      }
+    }
+    
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
   }
 }

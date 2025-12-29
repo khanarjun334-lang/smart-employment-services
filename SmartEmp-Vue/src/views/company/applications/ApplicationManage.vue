@@ -1,6 +1,16 @@
 <template>
   <div class="application-page">
-    <div class="page-card">
+    <!-- 企业未认证提示 -->
+    <div v-if="!isVerified" class="unverified-notice">
+      <div class="notice-icon">🏢</div>
+      <div class="notice-content">
+        <h3>企业未认证</h3>
+        <p>您的企业信息尚未完成认证，请先完成企业认证后再查看收到的简历。</p>
+        <button class="verify-btn" @click="goToVerify">去认证</button>
+      </div>
+    </div>
+
+    <div v-else class="page-card">
       <div class="card-header">
         <h3>收到的简历</h3>
         <div class="status-tabs">
@@ -237,6 +247,14 @@ import { companyChatApi } from '@/api/chat'
 
 const router = useRouter()
 
+// 企业认证状态
+const isVerified = ref(true)
+
+// 跳转到企业信息页面进行认证
+const goToVerify = () => {
+  router.push('/company/profile')
+}
+
 const statusTabs = [
   { label: '全部', value: undefined },
   { label: '待处理', value: 1 },
@@ -328,9 +346,17 @@ const handleSearch = async () => {
     if (res.code === 200) {
       applicationList.value = res.data.records || []
       total.value = res.data.total || 0
+      isVerified.value = true
+    } else if (res.message && res.message.includes('企业信息不存在')) {
+      isVerified.value = false
     }
-  } catch (error) {
-    console.error('加载失败', error)
+  } catch (error: any) {
+    const errorMsg = error?.response?.data?.message || error?.message || ''
+    if (errorMsg.includes('企业信息不存在') || errorMsg.includes('未认证')) {
+      isVerified.value = false
+    } else {
+      console.error('加载失败', error)
+    }
   } finally {
     loading.value = false
   }
@@ -486,6 +512,60 @@ onMounted(() => handleSearch())
 <style scoped lang="scss">
 .application-page {
   padding: 20px;
+}
+
+// 企业未认证提示样式
+.unverified-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  background: #fff;
+  border-radius: 16px;
+  padding: 60px 40px;
+  text-align: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  
+  .notice-icon {
+    font-size: 80px;
+    margin-bottom: 24px;
+    opacity: 0.8;
+  }
+  
+  .notice-content {
+    h3 {
+      margin: 0 0 12px 0;
+      font-size: 24px;
+      font-weight: 600;
+      color: #1a1a2e;
+    }
+    
+    p {
+      margin: 0 0 24px 0;
+      font-size: 15px;
+      color: #909399;
+      line-height: 1.6;
+      max-width: 400px;
+    }
+    
+    .verify-btn {
+      padding: 12px 40px;
+      background: linear-gradient(135deg, #67c23a, #4a9c2d);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(103, 194, 58, 0.4);
+      }
+    }
+  }
 }
 
 .page-card {
