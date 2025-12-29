@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.ExcelImportService;
 import com.niit.hht.modules.seeker.entity.JobSeeker;
 import com.niit.hht.modules.seeker.service.JobSeekerService;
 import io.swagger.annotations.Api;
@@ -11,6 +12,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,9 +22,8 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "求职者管理")
 @RestController
@@ -30,6 +31,9 @@ import java.util.Map;
 public class JobSeekerAdminController {
 
     private final JobSeekerService jobSeekerService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
 
     public JobSeekerAdminController(JobSeekerService jobSeekerService) {
         this.jobSeekerService = jobSeekerService;
@@ -204,90 +208,36 @@ public class JobSeekerAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     JobSeeker seeker = new JobSeeker();
-                    // 姓名（必填）
-                    Cell realNameCell = row.getCell(0);
-                    if (realNameCell == null || getCellStringValue(realNameCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：姓名不能为空");
-                        failCount++;
-                        continue;
+                    seeker.setRealName(ExcelImportService.getCellStringValue(row.getCell(0)));
+                    String genderText = ExcelImportService.getCellStringValue(row.getCell(1));
+                    seeker.setGender(parseGender(genderText));
+                    seeker.setEducation(ExcelImportService.getCellStringValue(row.getCell(2)));
+                    seeker.setMajor(ExcelImportService.getCellStringValue(row.getCell(3)));
+                    seeker.setCurrentCity(ExcelImportService.getCellStringValue(row.getCell(4)));
+                    String jobStatusText = ExcelImportService.getCellStringValue(row.getCell(5));
+                    seeker.setJobStatus(parseJobStatus(jobStatusText));
+                    seeker.setExpectedPosition(ExcelImportService.getCellStringValue(row.getCell(6)));
+                    seeker.setExpectedCity(ExcelImportService.getCellStringValue(row.getCell(7)));
+                    return seeker;
+                },
+                // 校验器
+                seeker -> {
+                    if (!StringUtils.hasText(seeker.getRealName())) {
+                        return "姓名不能为空";
                     }
-                    seeker.setRealName(getCellStringValue(realNameCell).trim());
-
-                    // 性别
-                    Cell genderCell = row.getCell(1);
-                    if (genderCell != null) {
-                        seeker.setGender(parseGender(getCellStringValue(genderCell).trim()));
-                    }
-
-                    // 学历
-                    Cell educationCell = row.getCell(2);
-                    if (educationCell != null) {
-                        seeker.setEducation(getCellStringValue(educationCell).trim());
-                    }
-
-                    // 专业
-                    Cell majorCell = row.getCell(3);
-                    if (majorCell != null) {
-                        seeker.setMajor(getCellStringValue(majorCell).trim());
-                    }
-
-                    // 手机号
-                    Cell phoneCell = row.getCell(4);
-                    if (phoneCell != null) {
-                        seeker.setCurrentCity(getCellStringValue(phoneCell).trim());
-                    }
-
-                    // 求职状态
-                    Cell jobStatusCell = row.getCell(5);
-                    if (jobStatusCell != null) {
-                        seeker.setJobStatus(parseJobStatus(getCellStringValue(jobStatusCell).trim()));
-                    } else {
-                        seeker.setJobStatus(2); // 默认离职
-                    }
-
-                    // 期望职位
-                    Cell expectedPositionCell = row.getCell(6);
-                    if (expectedPositionCell != null) {
-                        seeker.setExpectedPosition(getCellStringValue(expectedPositionCell).trim());
-                    }
-
-                    // 期望城市
-                    Cell expectedCityCell = row.getCell(7);
-                    if (expectedCityCell != null) {
-                        seeker.setExpectedCity(getCellStringValue(expectedCityCell).trim());
-                    }
-
-                    jobSeekerService.save(seeker);
-                    successCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new java.util.HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return null;
+                },
+                // 批量保存
+                batch -> jobSeekerService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

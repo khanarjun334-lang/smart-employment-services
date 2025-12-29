@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.ExcelImportService;
 import com.niit.hht.modules.system.entity.SysPermission;
 import com.niit.hht.modules.system.service.SysPermissionService;
 import io.swagger.annotations.Api;
@@ -11,6 +12,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,9 +22,8 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "权限管理")
 @RestController
@@ -30,6 +31,9 @@ import java.util.Map;
 public class SysPermissionAdminController {
 
     private final SysPermissionService sysPermissionService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
 
     public SysPermissionAdminController(SysPermissionService sysPermissionService) {
         this.sysPermissionService = sysPermissionService;
@@ -217,188 +221,48 @@ public class SysPermissionAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-            List<String> warnings = new ArrayList<>();
-
-            // 读取表头，建立列名到索引的映射
-            Row headerRow = sheet.getRow(0);
-            if (headerRow == null) {
-                return Result.failure("文件格式错误：缺少表头行");
-            }
-
-            Map<String, Integer> columnMap = new java.util.HashMap<>();
-            List<String> ignoredColumns = new ArrayList<>();
-            for (int j = 0; j < headerRow.getLastCellNum(); j++) {
-                Cell cell = headerRow.getCell(j);
-                if (cell != null) {
-                    String columnName = getCellStringValue(cell).trim()
-                            .replace("(必填)", "").replace("（必填）", "")
-                            .replace("(菜单/按钮)", "").replace("（菜单/按钮）", "")
-                            .replace("(默认0)", "").replace("（默认0）", "").trim();
-                    // 检测并记录需要忽略的列
-                    if ("ID".equalsIgnoreCase(columnName) || "id".equals(columnName) || 
-                        "状态".equals(columnName) || "创建时间".equals(columnName) || "更新时间".equals(columnName)) {
-                        ignoredColumns.add(columnName);
-                    }
-                    columnMap.put(columnName, j);
-                }
-            }
-
-            // 如果有忽略的列，添加警告信息
-            if (!ignoredColumns.isEmpty()) {
-                warnings.add("已自动忽略以下列（这些列在导入时不需要）：" + String.join(", ", ignoredColumns));
-            }
-
-            // 验证必填列是否存在
-            if (!columnMap.containsKey("权限名称")) {
-                return Result.failure("文件格式错误：缺少'权限名称'列");
-            }
-            if (!columnMap.containsKey("权限标识")) {
-                return Result.failure("文件格式错误：缺少'权限标识'列");
-            }
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        // 预先查询已存在的权限编码
+        Set<String> existingCodes = Collections.synchronizedSet(new HashSet<>());
+        List<SysPermission> allPermissions = sysPermissionService.list();
+        allPermissions.forEach(p -> existingCodes.add(p.getCode()));
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     SysPermission permission = new SysPermission();
-                    
-                    // 权限名称（必填）
-                    Integer nameIdx = columnMap.get("权限名称");
-                    Cell nameCell = nameIdx != null ? row.getCell(nameIdx) : null;
-                    if (nameCell == null || getCellStringValue(nameCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：权限名称不能为空");
-                        failCount++;
-                        continue;
-                    }
-                    permission.setName(getCellStringValue(nameCell).trim());
-
-                    // 权限标识（必填）
-                    Integer codeIdx = columnMap.get("权限标识");
-                    Cell codeCell = codeIdx != null ? row.getCell(codeIdx) : null;
-                    if (codeCell == null || getCellStringValue(codeCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：权限标识不能为空");
-                        failCount++;
-                        continue;
-                    }
-                    permission.setCode(getCellStringValue(codeCell).trim());
-
-                    // 检查权限标识是否已存在
-                    LambdaQueryWrapper<SysPermission> checkWrapper = new LambdaQueryWrapper<>();
-                    checkWrapper.eq(SysPermission::getCode, permission.getCode());
-                    if (sysPermissionService.count(checkWrapper) > 0) {
-                        errors.add("第" + (i + 1) + "行：权限标识'" + permission.getCode() + "'已存在");
-                        failCount++;
-                        continue;
-                    }
-
-                    // 权限类型
-                    Integer typeIdx = columnMap.get("权限类型");
-                    if (typeIdx != null) {
-                        Cell typeCell = row.getCell(typeIdx);
-                        if (typeCell != null) {
-                            String typeText = getCellStringValue(typeCell).trim();
-                            permission.setType(parsePermissionType(typeText));
-                        } else {
-                            permission.setType(1);
-                        }
-                    } else {
-                        permission.setType(1);
-                    }
-
-                    // 父级ID
-                    Integer parentIdIdx = columnMap.get("父级ID");
-                    if (parentIdIdx != null) {
-                        Cell parentIdCell = row.getCell(parentIdIdx);
-                        if (parentIdCell != null) {
-                            if (parentIdCell.getCellType() == CellType.NUMERIC) {
-                                permission.setParentId((long) parentIdCell.getNumericCellValue());
-                            } else {
-                                String parentIdStr = getCellStringValue(parentIdCell).trim();
-                                if (!parentIdStr.isEmpty()) {
-                                    permission.setParentId(Long.parseLong(parentIdStr));
-                                } else {
-                                    permission.setParentId(0L);
-                                }
-                            }
-                        } else {
-                            permission.setParentId(0L);
-                        }
-                    } else {
-                        permission.setParentId(0L);
-                    }
-
-                    // 路由路径
-                    Integer pathIdx = columnMap.get("路由路径");
-                    if (pathIdx != null) {
-                        Cell pathCell = row.getCell(pathIdx);
-                        if (pathCell != null) {
-                            permission.setPath(getCellStringValue(pathCell).trim());
-                        }
-                    }
-
-                    // 图标
-                    Integer iconIdx = columnMap.get("图标");
-                    if (iconIdx != null) {
-                        Cell iconCell = row.getCell(iconIdx);
-                        if (iconCell != null) {
-                            permission.setIcon(getCellStringValue(iconCell).trim());
-                        }
-                    }
-
-                    // 排序
-                    Integer sortIdx = columnMap.get("排序");
-                    if (sortIdx != null) {
-                        Cell sortOrderCell = row.getCell(sortIdx);
-                        if (sortOrderCell != null) {
-                            if (sortOrderCell.getCellType() == CellType.NUMERIC) {
-                                permission.setSortOrder((int) sortOrderCell.getNumericCellValue());
-                            } else {
-                                String sortOrderStr = getCellStringValue(sortOrderCell).trim();
-                                if (!sortOrderStr.isEmpty()) {
-                                    permission.setSortOrder(Integer.parseInt(sortOrderStr));
-                                } else {
-                                    permission.setSortOrder(0);
-                                }
-                            }
-                        } else {
-                            permission.setSortOrder(0);
-                        }
-                    } else {
-                        permission.setSortOrder(0);
-                    }
-
-                    // 状态默认启用
+                    permission.setName(ExcelImportService.getCellStringValue(row.getCell(0)));
+                    permission.setCode(ExcelImportService.getCellStringValue(row.getCell(1)));
+                    String typeText = ExcelImportService.getCellStringValue(row.getCell(2));
+                    permission.setType(parsePermissionType(typeText));
+                    Long parentId = ExcelImportService.getCellLongValue(row.getCell(3));
+                    permission.setParentId(parentId != null ? parentId : 0L);
+                    permission.setPath(ExcelImportService.getCellStringValue(row.getCell(4)));
+                    permission.setIcon(ExcelImportService.getCellStringValue(row.getCell(5)));
+                    Integer sortOrder = ExcelImportService.getCellIntValue(row.getCell(6));
+                    permission.setSortOrder(sortOrder != null ? sortOrder : 0);
                     permission.setStatus(1);
-
-                    sysPermissionService.save(permission);
-                    successCount++;
-                } catch (NumberFormatException e) {
-                    errors.add("第" + (i + 1) + "行：数据格式错误，请检查数字类型的列");
-                    failCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new java.util.HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            result.put("warnings", warnings);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return permission;
+                },
+                // 校验器
+                permission -> {
+                    if (!StringUtils.hasText(permission.getName())) {
+                        return "权限名称不能为空";
+                    }
+                    if (!StringUtils.hasText(permission.getCode())) {
+                        return permission.getName() + ": 权限标识不能为空";
+                    }
+                    if (!existingCodes.add(permission.getCode())) {
+                        return permission.getCode() + ": 权限标识已存在";
+                    }
+                    return null;
+                },
+                // 批量保存
+                batch -> sysPermissionService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

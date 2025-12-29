@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.ExcelImportService;
 import com.niit.hht.modules.university.entity.StudentEmployment;
 import com.niit.hht.modules.university.service.StudentEmploymentService;
 import io.swagger.annotations.Api;
@@ -11,6 +12,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,10 +24,8 @@ import java.net.URLEncoder;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "学生就业统计管理")
 @RestController
@@ -33,6 +33,9 @@ import java.util.Map;
 public class StudentEmploymentAdminController {
 
     private final StudentEmploymentService studentEmploymentService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
 
     public StudentEmploymentAdminController(StudentEmploymentService studentEmploymentService) {
         this.studentEmploymentService = studentEmploymentService;
@@ -206,119 +209,46 @@ public class StudentEmploymentAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     StudentEmployment employment = new StudentEmployment();
-                    
-                    // 学生姓名（必填）
-                    Cell studentNameCell = row.getCell(0);
-                    if (studentNameCell == null || getCellStringValue(studentNameCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：学生姓名不能为空");
-                        failCount++;
-                        continue;
+                    employment.setStudentName(ExcelImportService.getCellStringValue(row.getCell(0)));
+                    employment.setStudentNo(ExcelImportService.getCellStringValue(row.getCell(1)));
+                    employment.setMajor(ExcelImportService.getCellStringValue(row.getCell(2)));
+                    employment.setGrade(ExcelImportService.getCellStringValue(row.getCell(3)));
+                    Integer type = ExcelImportService.getCellIntValue(row.getCell(4));
+                    employment.setType(type != null ? type : 1);
+                    employment.setCompanyName(ExcelImportService.getCellStringValue(row.getCell(5)));
+                    employment.setPosition(ExcelImportService.getCellStringValue(row.getCell(6)));
+                    String salaryStr = ExcelImportService.getCellStringValue(row.getCell(7));
+                    if (StringUtils.hasText(salaryStr)) {
+                        try { employment.setSalary(new BigDecimal(salaryStr)); } catch (Exception ignored) {}
                     }
-                    employment.setStudentName(getCellStringValue(studentNameCell).trim());
-
-                    // 学号（必填）
-                    Cell studentNoCell = row.getCell(1);
-                    if (studentNoCell == null || getCellStringValue(studentNoCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：学号不能为空");
-                        failCount++;
-                        continue;
-                    }
-                    employment.setStudentNo(getCellStringValue(studentNoCell).trim());
-
-                    // 专业
-                    Cell majorCell = row.getCell(2);
-                    if (majorCell != null) {
-                        employment.setMajor(getCellStringValue(majorCell).trim());
-                    }
-
-                    // 年级
-                    Cell gradeCell = row.getCell(3);
-                    if (gradeCell != null) {
-                        employment.setGrade(getCellStringValue(gradeCell).trim());
-                    }
-
-                    // 类型
-                    Cell typeCell = row.getCell(4);
-                    if (typeCell != null && !getCellStringValue(typeCell).trim().isEmpty()) {
-                        employment.setType(Integer.parseInt(getCellStringValue(typeCell).trim()));
-                    } else {
-                        employment.setType(1); // 默认已就业
-                    }
-
-                    // 企业名称
-                    Cell companyNameCell = row.getCell(5);
-                    if (companyNameCell != null) {
-                        employment.setCompanyName(getCellStringValue(companyNameCell).trim());
-                    }
-
-                    // 职位
-                    Cell positionCell = row.getCell(6);
-                    if (positionCell != null) {
-                        employment.setPosition(getCellStringValue(positionCell).trim());
-                    }
-
-                    // 薪资
-                    Cell salaryCell = row.getCell(7);
-                    if (salaryCell != null && !getCellStringValue(salaryCell).trim().isEmpty()) {
-                        employment.setSalary(new BigDecimal(getCellStringValue(salaryCell).trim()));
-                    }
-
-                    // 城市
-                    Cell cityCell = row.getCell(8);
-                    if (cityCell != null) {
-                        employment.setCity(getCellStringValue(cityCell).trim());
-                    }
-
-                    // 行业
-                    Cell industryCell = row.getCell(9);
-                    if (industryCell != null) {
-                        employment.setIndustry(getCellStringValue(industryCell).trim());
-                    }
-
-                    // 状态
-                    Cell statusCell = row.getCell(10);
-                    if (statusCell != null && !getCellStringValue(statusCell).trim().isEmpty()) {
-                        employment.setStatus(Integer.parseInt(getCellStringValue(statusCell).trim()));
-                    } else {
-                        employment.setStatus(1); // 默认已就业
-                    }
-
+                    employment.setCity(ExcelImportService.getCellStringValue(row.getCell(8)));
+                    employment.setIndustry(ExcelImportService.getCellStringValue(row.getCell(9)));
+                    Integer status = ExcelImportService.getCellIntValue(row.getCell(10));
+                    employment.setStatus(status != null ? status : 1);
                     employment.setCreateTime(LocalDateTime.now());
-
-                    studentEmploymentService.save(employment);
-                    successCount++;
-                } catch (NumberFormatException e) {
-                    errors.add("第" + (i + 1) + "行：数据格式错误");
-                    failCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return employment;
+                },
+                // 校验器
+                employment -> {
+                    if (!StringUtils.hasText(employment.getStudentName())) {
+                        return "学生姓名不能为空";
+                    }
+                    if (!StringUtils.hasText(employment.getStudentNo())) {
+                        return employment.getStudentName() + ": 学号不能为空";
+                    }
+                    return null;
+                },
+                // 批量保存
+                batch -> studentEmploymentService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

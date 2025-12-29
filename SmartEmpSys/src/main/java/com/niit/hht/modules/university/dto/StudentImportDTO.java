@@ -1,5 +1,6 @@
 package com.niit.hht.modules.university.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
 /**
@@ -13,6 +14,10 @@ public class StudentImportDTO {
     
     /** 密码 */
     private String password;
+    
+    /** 加密后的密码（内部使用，不序列化） */
+    @JsonIgnore
+    private String encodedPassword;
     
     /** 学号 */
     private String studentNo;

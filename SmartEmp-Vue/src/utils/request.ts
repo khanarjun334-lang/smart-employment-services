@@ -39,14 +39,15 @@ service.interceptors.response.use(
     
     // 统一的响应格式处理 Result<T>
     if (res.code !== 200) {
-      ElMessage.error(res.message || '请求失败')
-      
-      // 401 未授权，跳转到登录页
-      if (res.code === 401) {
+      // 401 未授权或 403 禁止访问，跳转到登录页
+      if (res.code === 401 || res.code === 403) {
+        ElMessage.warning('登录已过期，请重新登录')
         localStorage.clear()
         router.push('/login')
+        return Promise.reject(new Error('登录已过期'))
       }
       
+      ElMessage.error(res.message || '请求失败')
       return Promise.reject(new Error(res.message || '请求失败'))
     }
     
@@ -55,11 +56,17 @@ service.interceptors.response.use(
   (error) => {
     console.error('响应错误：', error)
     
-    // 处理 401 未授权
-    if (error.response?.status === 401) {
-      ElMessage.error('登录已过期，请重新登录')
+    const status = error.response?.status
+    
+    // 处理 401 未授权 或 403 禁止访问
+    if (status === 401 || status === 403) {
+      ElMessage.warning('登录已过期，请重新登录')
       localStorage.clear()
       router.push('/login')
+    } else if (status === 500) {
+      ElMessage.error('服务器内部错误，请稍后重试')
+    } else if (status === 404) {
+      ElMessage.error('请求的资源不存在')
     } else {
       ElMessage.error(error.response?.data?.message || error.message || '网络请求失败')
     }

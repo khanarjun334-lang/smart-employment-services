@@ -4,6 +4,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.BatchImportService;
+import com.niit.hht.common.service.BatchOperationService;
+import com.niit.hht.common.service.ProgressTracker;
+import com.niit.hht.common.service.dto.BatchResult;
+import com.niit.hht.common.service.dto.ProgressInfo;
+import com.niit.hht.common.utils.BatchPreQueryUtils;
 import com.niit.hht.common.utils.JwtUtils;
 import com.niit.hht.modules.job.entity.JobApplication;
 import com.niit.hht.modules.job.service.JobApplicationService;
@@ -12,7 +18,11 @@ import com.niit.hht.modules.seeker.entity.Resume;
 import com.niit.hht.modules.seeker.service.JobSeekerService;
 import com.niit.hht.modules.seeker.service.ResumeService;
 import com.niit.hht.modules.system.entity.SysUser;
+import com.niit.hht.modules.system.entity.SysUserRole;
+import com.niit.hht.modules.system.entity.SysRole;
 import com.niit.hht.modules.system.service.SysUserService;
+import com.niit.hht.modules.system.service.SysUserRoleService;
+import com.niit.hht.modules.system.service.SysRoleService;
 import com.niit.hht.modules.university.dto.StudentImportDTO;
 import com.niit.hht.modules.university.dto.StudentInfoDTO;
 import com.niit.hht.modules.university.entity.University;
@@ -38,6 +48,12 @@ public class UniversityStudentController {
     private SysUserService sysUserService;
 
     @Autowired
+    private SysUserRoleService sysUserRoleService;
+
+    @Autowired
+    private SysRoleService sysRoleService;
+
+    @Autowired
     private UniversityService universityService;
 
     @Autowired
@@ -54,6 +70,18 @@ public class UniversityStudentController {
 
     @Autowired
     private JwtUtils jwtUtils;
+
+    @Autowired
+    private BatchImportService batchImportService;
+
+    @Autowired
+    private BatchPreQueryUtils batchPreQueryUtils;
+
+    @Autowired
+    private BatchOperationService batchOperationService;
+
+    @Autowired
+    private ProgressTracker progressTracker;
 
     private Long getCurrentUniversityId(HttpServletRequest request) {
         String authHeader = request.getHeader("Authorization");
@@ -250,6 +278,16 @@ public class UniversityStudentController {
         seeker.setUpdateTime(LocalDateTime.now());
         jobSeekerService.save(seeker);
 
+        // 分配求职者角色
+        SysRole seekerRole = sysRoleService.getOne(
+                new LambdaQueryWrapper<SysRole>().eq(SysRole::getRoleCode, "SEEKER"));
+        if (seekerRole != null) {
+            SysUserRole userRole = new SysUserRole();
+            userRole.setUserId(user.getId());
+            userRole.setRoleId(seekerRole.getId());
+            sysUserRoleService.save(userRole);
+        }
+
         return Result.success();
     }
 
@@ -267,72 +305,105 @@ public class UniversityStudentController {
             return Result.failure("高校未认证，无法导入学生");
         }
 
-        int successCount = 0;
-        int failCount = 0;
-        List<String> failReasons = new ArrayList<>();
+        if (students == null || students.isEmpty()) {
+            return Result.failure("导入数据为空");
+        }
+        if (students.size() > BatchImportService.MAX_IMPORT_SIZE) {
+            return Result.failure("单次导入不能超过" + BatchImportService.MAX_IMPORT_SIZE + "条");
+        }
 
-        for (StudentImportDTO dto : students) {
-            try {
-                // 检查必填字段
-                if (!StringUtils.hasText(dto.getUsername())) {
-                    failCount++;
-                    failReasons.add("用户名不能为空");
-                    continue;
-                }
-                if (!StringUtils.hasText(dto.getPassword())) {
-                    failCount++;
-                    failReasons.add(dto.getUsername() + ": 密码不能为空");
-                    continue;
-                }
-                if (!StringUtils.hasText(dto.getStudentNo())) {
-                    failCount++;
-                    failReasons.add(dto.getUsername() + ": 学号不能为空");
-                    continue;
-                }
-                if (!StringUtils.hasText(dto.getRealName())) {
-                    failCount++;
-                    failReasons.add(dto.getUsername() + ": 姓名不能为空");
-                    continue;
-                }
+        // 预热角色缓存
+        batchPreQueryUtils.warmUpRoleCache();
 
-                // 检查用户名是否已存在
-                SysUser existingUsername = sysUserService.getOne(
-                        new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, dto.getUsername()));
-                if (existingUsername != null) {
-                    failCount++;
-                    failReasons.add(dto.getUsername() + ": 用户名已被占用");
-                    continue;
-                }
+        // 使用优化的预查询工具批量查询已存在的用户名和学号
+        List<String> allUsernames = students.stream()
+                .map(StudentImportDTO::getUsername)
+                .filter(StringUtils::hasText)
+                .collect(Collectors.toList());
+        List<String> allStudentNos = students.stream()
+                .map(StudentImportDTO::getStudentNo)
+                .filter(StringUtils::hasText)
+                .collect(Collectors.toList());
 
-                // 检查学号是否已存在
-                SysUser existing = sysUserService.getOne(
-                        new LambdaQueryWrapper<SysUser>()
-                                .eq(SysUser::getStudentNo, dto.getStudentNo())
-                                .eq(SysUser::getUniversityId, university.getId()));
-                if (existing != null) {
-                    failCount++;
-                    failReasons.add(dto.getStudentNo() + ": 学号已存在");
-                    continue;
-                }
+        BatchPreQueryUtils.PreQueryResult preQueryResult = 
+                batchPreQueryUtils.queryExistingUsernamesAndStudentNos(
+                        allUsernames, allStudentNos, university.getId());
 
-                // 创建用户
-                SysUser user = new SysUser();
-                user.setUsername(dto.getUsername());
-                user.setPassword(passwordEncoder.encode(dto.getPassword()));
-                user.setPhone(dto.getPhone());
-                user.setEmail(dto.getEmail());
-                user.setUserType(1);
-                user.setUniversityId(university.getId());
-                user.setStudentNo(dto.getStudentNo());
-                user.setMajor(dto.getMajor());
-                user.setGrade(dto.getGrade());
-                user.setClassName(dto.getClassName());
-                user.setStatus(1);
-                user.setDeleted(0);
-                user.setCreateTime(LocalDateTime.now());
-                user.setUpdateTime(LocalDateTime.now());
-                sysUserService.save(user);
+        // 获取求职者角色ID（使用缓存）
+        Long seekerRoleId = batchPreQueryUtils.getSeekerRoleId();
 
+        // 使用带密码加密优化和进度追踪的批量导入
+        BatchImportService.ImportResult<StudentImportDTO> result = 
+                batchImportService.batchImportWithPasswordOptimization(
+                        "学生批量导入",
+                        students,
+                        // 校验器
+                        dto -> {
+                            if (!StringUtils.hasText(dto.getUsername())) return "用户名不能为空";
+                            if (!StringUtils.hasText(dto.getPassword())) return dto.getUsername() + ": 密码不能为空";
+                            if (!StringUtils.hasText(dto.getStudentNo())) return dto.getUsername() + ": 学号不能为空";
+                            if (!StringUtils.hasText(dto.getRealName())) return dto.getUsername() + ": 姓名不能为空";
+                            
+                            // 检查重复（同时标记已使用）
+                            if (!preQueryResult.markUsernameUsed(dto.getUsername())) {
+                                return dto.getUsername() + ": 用户名已被占用";
+                            }
+                            if (!preQueryResult.markStudentNoUsed(dto.getStudentNo())) {
+                                return dto.getStudentNo() + ": 学号已存在";
+                            }
+                            return null;
+                        },
+                        // 密码提取器
+                        StudentImportDTO::getPassword,
+                        // 密码设置器（设置加密后的密码）
+                        StudentImportDTO::setEncodedPassword,
+                        // 批量保存
+                        batch -> saveBatchStudentsOptimized(batch, university, seekerRoleId)
+                );
+
+        return Result.success(result.toMap());
+    }
+
+    /**
+     * 批量保存学生数据（优化版本）
+     * 使用预加密的密码和缓存的角色ID
+     */
+    private void saveBatchStudentsOptimized(List<StudentImportDTO> batch, University university, Long seekerRoleId) {
+        List<SysUser> usersToSave = new ArrayList<>();
+        Map<String, StudentImportDTO> userDtoMap = new HashMap<>();
+
+        for (StudentImportDTO dto : batch) {
+            SysUser user = new SysUser();
+            user.setUsername(dto.getUsername());
+            // 使用预加密的密码
+            user.setPassword(dto.getEncodedPassword() != null ? dto.getEncodedPassword() : 
+                    batchImportService.encodePasswordWithCache(dto.getPassword()));
+            user.setPhone(dto.getPhone());
+            user.setEmail(dto.getEmail());
+            user.setUserType(1);
+            user.setUniversityId(university.getId());
+            user.setStudentNo(dto.getStudentNo());
+            user.setMajor(dto.getMajor());
+            user.setGrade(dto.getGrade());
+            user.setClassName(dto.getClassName());
+            user.setStatus(1);
+            user.setDeleted(0);
+            user.setCreateTime(LocalDateTime.now());
+            user.setUpdateTime(LocalDateTime.now());
+            usersToSave.add(user);
+            userDtoMap.put(dto.getUsername(), dto);
+        }
+
+        // 批量保存用户
+        sysUserService.saveBatch(usersToSave, 500);
+
+        // 批量创建求职者信息和角色关联
+        List<JobSeeker> seekersToSave = new ArrayList<>();
+        List<SysUserRole> userRolesToSave = new ArrayList<>();
+        
+        for (SysUser user : usersToSave) {
+            StudentImportDTO dto = userDtoMap.get(user.getUsername());
+            if (dto != null) {
                 // 创建求职者信息
                 JobSeeker seeker = new JobSeeker();
                 seeker.setUserId(user.getId());
@@ -342,21 +413,24 @@ public class UniversityStudentController {
                 seeker.setJobStatus(3);
                 seeker.setCreateTime(LocalDateTime.now());
                 seeker.setUpdateTime(LocalDateTime.now());
-                jobSeekerService.save(seeker);
-
-                successCount++;
-            } catch (Exception e) {
-                failCount++;
-                failReasons.add(dto.getUsername() + ": " + e.getMessage());
+                seekersToSave.add(seeker);
+                
+                // 分配求职者角色（使用缓存的角色ID）
+                if (seekerRoleId != null) {
+                    SysUserRole userRole = new SysUserRole();
+                    userRole.setUserId(user.getId());
+                    userRole.setRoleId(seekerRoleId);
+                    userRolesToSave.add(userRole);
+                }
             }
         }
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("successCount", successCount);
-        result.put("failCount", failCount);
-        result.put("failReasons", failReasons.size() > 10 ? failReasons.subList(0, 10) : failReasons);
-
-        return Result.success(result);
+        
+        if (!seekersToSave.isEmpty()) {
+            jobSeekerService.saveBatch(seekersToSave, 500);
+        }
+        if (!userRolesToSave.isEmpty()) {
+            sysUserRoleService.saveBatch(userRolesToSave, 500);
+        }
     }
 
     @ApiOperation("重置学生密码")
@@ -418,5 +492,158 @@ public class UniversityStudentController {
         }
 
         return Result.success(convertToStudentInfo(user));
+    }
+
+    /**
+     * 批量删除学生（软删除）
+     * 使用BatchOperationService进行优化的批量删除
+     * 支持关联数据检查
+     * 
+     * Requirements: 9.1, 9.3, 9.4
+     */
+    @ApiOperation("批量删除学生")
+    @DeleteMapping("/batch")
+    public Result<Map<String, Object>> batchDeleteStudents(
+            HttpServletRequest request,
+            @RequestBody List<Long> ids) {
+        
+        Long universityId = getCurrentUniversityId(request);
+        if (universityId == null) {
+            return Result.failure("高校信息不存在");
+        }
+
+        if (ids == null || ids.isEmpty()) {
+            return Result.failure("请选择要删除的学生");
+        }
+
+        // 验证所有ID都属于当前高校
+        List<Long> validIds = filterStudentIdsByUniversity(ids, universityId);
+        if (validIds.isEmpty()) {
+            return Result.failure("所选学生不存在或无权操作");
+        }
+
+        // 使用BatchOperationService进行批量软删除，带关联检查
+        BatchResult<Long> result = batchOperationService.batchDelete(
+                "sys_user",
+                validIds,
+                true, // 软删除
+                // 关联检查器：检查是否有投递记录
+                studentIds -> checkStudentRelations(studentIds)
+        );
+
+        return Result.success(result.toMap());
+    }
+
+    /**
+     * 批量修改学生状态
+     * 使用BatchOperationService进行优化的批量更新
+     * 支持ID有效性验证
+     * 
+     * Requirements: 8.1, 8.3, 8.4
+     */
+    @ApiOperation("批量修改学生状态")
+    @PutMapping("/batch/status")
+    public Result<Map<String, Object>> batchUpdateStudentStatus(
+            HttpServletRequest request,
+            @RequestBody Map<String, Object> params) {
+        
+        Long universityId = getCurrentUniversityId(request);
+        if (universityId == null) {
+            return Result.failure("高校信息不存在");
+        }
+
+        @SuppressWarnings("unchecked")
+        List<Integer> idInts = (List<Integer>) params.get("ids");
+        Integer status = (Integer) params.get("status");
+
+        if (idInts == null || idInts.isEmpty()) {
+            return Result.failure("请选择要修改的学生");
+        }
+        if (status == null || (status != 0 && status != 1)) {
+            return Result.failure("请指定有效的状态（0=禁用，1=启用）");
+        }
+
+        // 转换ID类型
+        List<Long> ids = idInts.stream()
+                .map(Integer::longValue)
+                .collect(Collectors.toList());
+
+        // 验证所有ID都属于当前高校
+        List<Long> validIds = filterStudentIdsByUniversity(ids, universityId);
+        if (validIds.isEmpty()) {
+            return Result.failure("所选学生不存在或无权操作");
+        }
+
+        // 构建更新字段
+        Map<String, Object> updateFields = new HashMap<>();
+        updateFields.put("status", status);
+        updateFields.put("update_time", LocalDateTime.now());
+
+        // 使用BatchOperationService进行批量更新
+        BatchResult<Long> result = batchOperationService.batchUpdate(
+                "sys_user",
+                validIds,
+                updateFields
+        );
+
+        return Result.success(result.toMap());
+    }
+
+    /**
+     * 获取导入进度
+     * 根据任务ID查询批量导入的进度信息
+     * 
+     * Requirements: 5.2
+     */
+    @ApiOperation("获取导入进度")
+    @GetMapping("/import/progress/{taskId}")
+    public Result<ProgressInfo> getImportProgress(@PathVariable String taskId) {
+        ProgressInfo progress = progressTracker.getProgress(taskId);
+        if (progress == null) {
+            return Result.failure("任务不存在或已过期");
+        }
+        return Result.success(progress);
+    }
+
+    /**
+     * 过滤属于指定高校的学生ID
+     * 用于验证操作权限
+     */
+    private List<Long> filterStudentIdsByUniversity(List<Long> ids, Long universityId) {
+        if (ids == null || ids.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(SysUser::getId, ids)
+               .eq(SysUser::getUniversityId, universityId)
+               .eq(SysUser::getUserType, 1) // 求职者
+               .eq(SysUser::getDeleted, 0);
+
+        return sysUserService.list(wrapper).stream()
+                .map(SysUser::getId)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 检查学生关联数据
+     * 返回存在关联的学生ID及其关联信息
+     * 
+     * Requirements: 9.3, 9.4
+     */
+    private Map<Long, String> checkStudentRelations(List<Long> studentIds) {
+        Map<Long, String> relations = new HashMap<>();
+        
+        // 检查投递记录
+        for (Long studentId : studentIds) {
+            long appCount = jobApplicationService.count(
+                    new LambdaQueryWrapper<JobApplication>()
+                            .eq(JobApplication::getUserId, studentId));
+            if (appCount > 0) {
+                relations.put(studentId, "存在" + appCount + "条投递记录");
+            }
+        }
+        
+        return relations;
     }
 }

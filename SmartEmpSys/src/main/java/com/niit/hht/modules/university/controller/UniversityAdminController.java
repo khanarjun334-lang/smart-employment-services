@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.ExcelImportService;
 import com.niit.hht.modules.university.entity.University;
 import com.niit.hht.modules.university.service.UniversityService;
 import io.swagger.annotations.Api;
@@ -11,6 +12,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,10 +22,8 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "高校管理")
 @RestController
@@ -31,6 +31,9 @@ import java.util.Map;
 public class UniversityAdminController {
 
     private final UniversityService universityService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
 
     public UniversityAdminController(UniversityService universityService) {
         this.universityService = universityService;
@@ -205,176 +208,46 @@ public class UniversityAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-            List<String> warnings = new ArrayList<>();
-
-            // 读取表头，建立列名到索引的映射
-            Row headerRow = sheet.getRow(0);
-            if (headerRow == null) {
-                return Result.failure("文件格式错误：缺少表头行");
-            }
-
-            Map<String, Integer> columnMap = new HashMap<>();
-            List<String> ignoredColumns = new ArrayList<>();
-            for (int j = 0; j < headerRow.getLastCellNum(); j++) {
-                Cell cell = headerRow.getCell(j);
-                if (cell != null) {
-                    String columnName = getCellStringValue(cell).trim()
-                            .replace("(必填)", "").replace("（必填）", "").trim();
-                    // 检测并记录需要忽略的列
-                    if ("ID".equalsIgnoreCase(columnName) || "id".equals(columnName) || 
-                        "认证状态".equals(columnName) || "创建时间".equals(columnName) || "更新时间".equals(columnName)) {
-                        ignoredColumns.add(columnName);
-                    }
-                    columnMap.put(columnName, j);
-                }
-            }
-
-            // 如果有忽略的列，添加警告信息
-            if (!ignoredColumns.isEmpty()) {
-                warnings.add("已自动忽略以下列（这些列在导入时不需要）：" + String.join(", ", ignoredColumns));
-            }
-
-            // 验证必填列是否存在
-            if (!columnMap.containsKey("高校名称")) {
-                return Result.failure("文件格式错误：缺少'高校名称'列");
-            }
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        // 预先查询已存在的高校名称
+        Set<String> existingNames = Collections.synchronizedSet(new HashSet<>());
+        List<University> allUniversities = universityService.list();
+        allUniversities.forEach(u -> existingNames.add(u.getUniversityName()));
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     University university = new University();
-                    
-                    // 高校名称（必填）
-                    Integer nameIdx = columnMap.get("高校名称");
-                    Cell universityNameCell = nameIdx != null ? row.getCell(nameIdx) : null;
-                    if (universityNameCell == null || getCellStringValue(universityNameCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：高校名称不能为空");
-                        failCount++;
-                        continue;
-                    }
-                    university.setUniversityName(getCellStringValue(universityNameCell).trim());
-
-                    // 检查高校名称是否已存在
-                    LambdaQueryWrapper<University> checkWrapper = new LambdaQueryWrapper<>();
-                    checkWrapper.eq(University::getUniversityName, university.getUniversityName());
-                    if (universityService.count(checkWrapper) > 0) {
-                        errors.add("第" + (i + 1) + "行：高校名称'" + university.getUniversityName() + "'已存在");
-                        failCount++;
-                        continue;
-                    }
-
-                    // 高校代码
-                    Integer codeIdx = columnMap.get("高校代码");
-                    if (codeIdx != null) {
-                        Cell universityCodeCell = row.getCell(codeIdx);
-                        if (universityCodeCell != null) {
-                            university.setUniversityCode(getCellStringValue(universityCodeCell).trim());
-                        }
-                    }
-
-                    // 高校类型
-                    Integer typeIdx = columnMap.get("高校类型");
-                    if (typeIdx != null) {
-                        Cell universityTypeCell = row.getCell(typeIdx);
-                        if (universityTypeCell != null) {
-                            university.setUniversityType(getCellStringValue(universityTypeCell).trim());
-                        }
-                    }
-
-                    // 省份
-                    Integer provinceIdx = columnMap.get("省份");
-                    if (provinceIdx != null) {
-                        Cell provinceCell = row.getCell(provinceIdx);
-                        if (provinceCell != null) {
-                            university.setProvince(getCellStringValue(provinceCell).trim());
-                        }
-                    }
-
-                    // 城市
-                    Integer cityIdx = columnMap.get("城市");
-                    if (cityIdx != null) {
-                        Cell cityCell = row.getCell(cityIdx);
-                        if (cityCell != null) {
-                            university.setCity(getCellStringValue(cityCell).trim());
-                        }
-                    }
-
-                    // 地址
-                    Integer addressIdx = columnMap.get("地址");
-                    if (addressIdx != null) {
-                        Cell addressCell = row.getCell(addressIdx);
-                        if (addressCell != null) {
-                            university.setAddress(getCellStringValue(addressCell).trim());
-                        }
-                    }
-
-                    // 官网
-                    Integer websiteIdx = columnMap.get("官网");
-                    if (websiteIdx != null) {
-                        Cell websiteCell = row.getCell(websiteIdx);
-                        if (websiteCell != null) {
-                            university.setWebsite(getCellStringValue(websiteCell).trim());
-                        }
-                    }
-
-                    // 联系人
-                    Integer contactPersonIdx = columnMap.get("联系人");
-                    if (contactPersonIdx != null) {
-                        Cell contactPersonCell = row.getCell(contactPersonIdx);
-                        if (contactPersonCell != null) {
-                            university.setContactPerson(getCellStringValue(contactPersonCell).trim());
-                        }
-                    }
-
-                    // 联系电话
-                    Integer contactPhoneIdx = columnMap.get("联系电话");
-                    if (contactPhoneIdx != null) {
-                        Cell contactPhoneCell = row.getCell(contactPhoneIdx);
-                        if (contactPhoneCell != null) {
-                            university.setContactPhone(getCellStringValue(contactPhoneCell).trim());
-                        }
-                    }
-
-                    // 简介
-                    Integer descIdx = columnMap.get("简介");
-                    if (descIdx != null) {
-                        Cell descriptionCell = row.getCell(descIdx);
-                        if (descriptionCell != null) {
-                            university.setDescription(getCellStringValue(descriptionCell).trim());
-                        }
-                    }
-
-                    // 状态默认为未认证
+                    university.setUniversityName(ExcelImportService.getCellStringValue(row.getCell(0)));
+                    university.setUniversityCode(ExcelImportService.getCellStringValue(row.getCell(1)));
+                    university.setUniversityType(ExcelImportService.getCellStringValue(row.getCell(2)));
+                    university.setProvince(ExcelImportService.getCellStringValue(row.getCell(3)));
+                    university.setCity(ExcelImportService.getCellStringValue(row.getCell(4)));
+                    university.setAddress(ExcelImportService.getCellStringValue(row.getCell(5)));
+                    university.setWebsite(ExcelImportService.getCellStringValue(row.getCell(6)));
+                    university.setContactPerson(ExcelImportService.getCellStringValue(row.getCell(7)));
+                    university.setContactPhone(ExcelImportService.getCellStringValue(row.getCell(8)));
+                    university.setDescription(ExcelImportService.getCellStringValue(row.getCell(9)));
                     university.setVerifyStatus(0);
                     university.setCreateTime(LocalDateTime.now());
-
-                    universityService.save(university);
-                    successCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            result.put("warnings", warnings);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return university;
+                },
+                // 校验器
+                university -> {
+                    if (!StringUtils.hasText(university.getUniversityName())) {
+                        return "高校名称不能为空";
+                    }
+                    if (!existingNames.add(university.getUniversityName())) {
+                        return university.getUniversityName() + ": 高校名称已存在";
+                    }
+                    return null;
+                },
+                // 批量保存
+                batch -> universityService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

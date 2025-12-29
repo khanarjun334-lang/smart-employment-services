@@ -49,6 +49,12 @@ public class CompanyDTO {
 
     private LocalDateTime verifyTime;  // 认证时间
 
+    private String contactPerson;  // 联系人
+
+    private String contactPhone;  // 联系电话
+
+    private String contactEmail;  // 联系邮箱
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

@@ -55,7 +55,7 @@ public class UniversityController {
     private JwtUtils jwtUtils;
 
     // 获取当前高校ID（如果不存在则自动创建）
-    private Long getCurrentUniversityId(HttpServletRequest request) {
+    private synchronized Long getCurrentUniversityId(HttpServletRequest request) {
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
@@ -64,13 +64,19 @@ public class UniversityController {
             
             // 如果高校信息不存在，自动创建
             if (university == null) {
-                university = new University();
-                university.setUserId(userId);
-                university.setUniversityName("");
-                university.setVerifyStatus(0);
-                university.setCreateTime(LocalDateTime.now());
-                university.setUpdateTime(LocalDateTime.now());
-                universityService.save(university);
+                // 双重检查，防止并发创建
+                synchronized (UniversityController.class) {
+                    university = universityService.getByUserId(userId);
+                    if (university == null) {
+                        university = new University();
+                        university.setUserId(userId);
+                        university.setUniversityName("");
+                        university.setVerifyStatus(0);
+                        university.setCreateTime(LocalDateTime.now());
+                        university.setUpdateTime(LocalDateTime.now());
+                        universityService.save(university);
+                    }
+                }
             }
             
             return university.getId();
@@ -91,13 +97,19 @@ public class UniversityController {
         
         // 如果高校信息不存在，自动创建一条空记录
         if (university == null) {
-            university = new University();
-            university.setUserId(userId);
-            university.setUniversityName("");
-            university.setVerifyStatus(0);
-            university.setCreateTime(LocalDateTime.now());
-            university.setUpdateTime(LocalDateTime.now());
-            universityService.save(university);
+            // 双重检查，防止并发创建
+            synchronized (UniversityController.class) {
+                university = universityService.getByUserId(userId);
+                if (university == null) {
+                    university = new University();
+                    university.setUserId(userId);
+                    university.setUniversityName("");
+                    university.setVerifyStatus(0);
+                    university.setCreateTime(LocalDateTime.now());
+                    university.setUpdateTime(LocalDateTime.now());
+                    universityService.save(university);
+                }
+            }
         }
         
         return Result.success(university);

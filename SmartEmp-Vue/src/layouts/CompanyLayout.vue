@@ -13,6 +13,7 @@
           <router-link to="/company/positions" class="nav-item">职位管理</router-link>
           <router-link to="/company/applications" class="nav-item">收到的简历</router-link>
           <router-link to="/company/talents" class="nav-item">人才市场</router-link>
+          <router-link to="/company/statistics" class="nav-item">数据分析</router-link>
           <router-link to="/company/chat" class="nav-item message-nav">
             <span class="nav-text">消息</span>
             <span v-if="unreadCount > 0" class="unread-badge">

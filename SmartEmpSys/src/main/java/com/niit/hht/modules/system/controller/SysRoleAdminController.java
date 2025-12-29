@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.ExcelImportService;
 import com.niit.hht.modules.system.entity.SysRole;
 import com.niit.hht.modules.system.service.SysRoleService;
 import io.swagger.annotations.Api;
@@ -11,6 +12,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,9 +22,8 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "角色管理")
 @RestController
@@ -30,6 +31,9 @@ import java.util.Map;
 public class SysRoleAdminController {
 
     private final SysRoleService sysRoleService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
 
     public SysRoleAdminController(SysRoleService sysRoleService) {
         this.sysRoleService = sysRoleService;
@@ -199,128 +203,42 @@ public class SysRoleAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-            List<String> warnings = new ArrayList<>();
-
-            // 读取表头，建立列名到索引的映射
-            Row headerRow = sheet.getRow(0);
-            if (headerRow == null) {
-                return Result.failure("文件格式错误：缺少表头行");
-            }
-
-            Map<String, Integer> columnMap = new java.util.HashMap<>();
-            List<String> ignoredColumns = new ArrayList<>();
-            for (int j = 0; j < headerRow.getLastCellNum(); j++) {
-                Cell cell = headerRow.getCell(j);
-                if (cell != null) {
-                    String columnName = getCellStringValue(cell).trim()
-                            .replace("(必填)", "").replace("（必填）", "")
-                            .replace("(启用/禁用)", "").replace("（启用/禁用）", "").trim();
-                    // 检测并记录需要忽略的列
-                    if ("ID".equalsIgnoreCase(columnName) || "id".equals(columnName) || 
-                        "创建时间".equals(columnName) || "更新时间".equals(columnName)) {
-                        ignoredColumns.add(columnName);
-                    }
-                    columnMap.put(columnName, j);
-                }
-            }
-
-            // 如果有忽略的列，添加警告信息
-            if (!ignoredColumns.isEmpty()) {
-                warnings.add("已自动忽略以下列（这些列在导入时不需要）：" + String.join(", ", ignoredColumns));
-            }
-
-            // 验证必填列是否存在
-            if (!columnMap.containsKey("角色名称")) {
-                return Result.failure("文件格式错误：缺少'角色名称'列");
-            }
-            if (!columnMap.containsKey("角色编码")) {
-                return Result.failure("文件格式错误：缺少'角色编码'列");
-            }
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        // 预先查询已存在的角色编码
+        Set<String> existingRoleCodes = Collections.synchronizedSet(new HashSet<>());
+        List<SysRole> allRoles = sysRoleService.list();
+        allRoles.forEach(r -> existingRoleCodes.add(r.getRoleCode()));
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     SysRole role = new SysRole();
-                    
-                    // 角色名称（必填）
-                    Integer nameIdx = columnMap.get("角色名称");
-                    Cell roleNameCell = nameIdx != null ? row.getCell(nameIdx) : null;
-                    if (roleNameCell == null || getCellStringValue(roleNameCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：角色名称不能为空");
-                        failCount++;
-                        continue;
+                    role.setRoleName(ExcelImportService.getCellStringValue(row.getCell(0)));
+                    role.setRoleCode(ExcelImportService.getCellStringValue(row.getCell(1)));
+                    role.setDescription(ExcelImportService.getCellStringValue(row.getCell(2)));
+                    String statusText = ExcelImportService.getCellStringValue(row.getCell(3));
+                    role.setStatus("启用".equals(statusText) ? 1 : ("禁用".equals(statusText) ? 0 : 1));
+                    return role;
+                },
+                // 校验器
+                role -> {
+                    if (!StringUtils.hasText(role.getRoleName())) {
+                        return "角色名称不能为空";
                     }
-                    role.setRoleName(getCellStringValue(roleNameCell).trim());
-
-                    // 角色编码（必填）
-                    Integer codeIdx = columnMap.get("角色编码");
-                    Cell roleCodeCell = codeIdx != null ? row.getCell(codeIdx) : null;
-                    if (roleCodeCell == null || getCellStringValue(roleCodeCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：角色编码不能为空");
-                        failCount++;
-                        continue;
+                    if (!StringUtils.hasText(role.getRoleCode())) {
+                        return role.getRoleName() + ": 角色编码不能为空";
                     }
-                    role.setRoleCode(getCellStringValue(roleCodeCell).trim());
-
-                    // 检查角色编码是否已存在
-                    LambdaQueryWrapper<SysRole> checkWrapper = new LambdaQueryWrapper<>();
-                    checkWrapper.eq(SysRole::getRoleCode, role.getRoleCode());
-                    if (sysRoleService.count(checkWrapper) > 0) {
-                        errors.add("第" + (i + 1) + "行：角色编码'" + role.getRoleCode() + "'已存在");
-                        failCount++;
-                        continue;
+                    if (!existingRoleCodes.add(role.getRoleCode())) {
+                        return role.getRoleCode() + ": 角色编码已存在";
                     }
-
-                    // 描述
-                    Integer descIdx = columnMap.get("描述");
-                    if (descIdx != null) {
-                        Cell descCell = row.getCell(descIdx);
-                        if (descCell != null) {
-                            role.setDescription(getCellStringValue(descCell).trim());
-                        }
-                    }
-
-                    // 状态
-                    Integer statusIdx = columnMap.get("状态");
-                    if (statusIdx != null) {
-                        Cell statusCell = row.getCell(statusIdx);
-                        if (statusCell != null) {
-                            String statusText = getCellStringValue(statusCell).trim();
-                            role.setStatus("启用".equals(statusText) ? 1 : 0);
-                        } else {
-                            role.setStatus(1);
-                        }
-                    } else {
-                        role.setStatus(1);
-                    }
-
-                    sysRoleService.save(role);
-                    successCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new java.util.HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            result.put("warnings", warnings);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return null;
+                },
+                // 批量保存
+                batch -> sysRoleService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

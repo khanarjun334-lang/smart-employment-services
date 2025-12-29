@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.ExcelImportService;
 import com.niit.hht.modules.seeker.entity.Resume;
 import com.niit.hht.modules.seeker.service.ResumeService;
 import io.swagger.annotations.Api;
@@ -11,6 +12,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,10 +22,8 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "简历管理")
 @RestController
@@ -31,6 +31,9 @@ import java.util.Map;
 public class ResumeAdminController {
 
     private final ResumeService resumeService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
 
     public ResumeAdminController(ResumeService resumeService) {
         this.resumeService = resumeService;
@@ -199,87 +202,41 @@ public class ResumeAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     Resume resume = new Resume();
-                    
-                    // 用户ID（必填）
-                    Cell userIdCell = row.getCell(0);
-                    if (userIdCell == null || getCellStringValue(userIdCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：用户ID不能为空");
-                        failCount++;
-                        continue;
-                    }
-                    resume.setUserId(Long.parseLong(getCellStringValue(userIdCell).trim()));
-
-                    // 简历名称（必填）
-                    Cell resumeNameCell = row.getCell(1);
-                    if (resumeNameCell == null || getCellStringValue(resumeNameCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：简历名称不能为空");
-                        failCount++;
-                        continue;
-                    }
-                    resume.setResumeName(getCellStringValue(resumeNameCell).trim());
-
-                    // 模板ID
-                    Cell templateIdCell = row.getCell(2);
-                    if (templateIdCell != null && !getCellStringValue(templateIdCell).trim().isEmpty()) {
-                        resume.setTemplateId(Long.parseLong(getCellStringValue(templateIdCell).trim()));
-                    }
-
-                    // 默认简历
-                    Cell isDefaultCell = row.getCell(3);
-                    if (isDefaultCell != null && !getCellStringValue(isDefaultCell).trim().isEmpty()) {
-                        resume.setIsDefault(Integer.parseInt(getCellStringValue(isDefaultCell).trim()));
-                    } else {
-                        resume.setIsDefault(0);
-                    }
-
-                    // 状态
-                    Cell statusCell = row.getCell(4);
-                    if (statusCell != null && !getCellStringValue(statusCell).trim().isEmpty()) {
-                        resume.setStatus(Integer.parseInt(getCellStringValue(statusCell).trim()));
-                    } else {
-                        resume.setStatus(1); // 默认公开
-                    }
-
+                    resume.setUserId(ExcelImportService.getCellLongValue(row.getCell(0)));
+                    resume.setResumeName(ExcelImportService.getCellStringValue(row.getCell(1)));
+                    resume.setTemplateId(ExcelImportService.getCellLongValue(row.getCell(2)));
+                    Integer isDefault = ExcelImportService.getCellIntValue(row.getCell(3));
+                    resume.setIsDefault(isDefault != null ? isDefault : 0);
+                    Integer status = ExcelImportService.getCellIntValue(row.getCell(4));
+                    resume.setStatus(status != null ? status : 1);
                     resume.setIsPublic(1);
                     resume.setViewCount(0);
                     resume.setDownloadCount(0);
                     resume.setCompleteness(0);
                     resume.setCreateTime(LocalDateTime.now());
-
-                    resumeService.save(resume);
-                    successCount++;
-                } catch (NumberFormatException e) {
-                    errors.add("第" + (i + 1) + "行：ID格式错误");
-                    failCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return resume;
+                },
+                // 校验器
+                resume -> {
+                    if (resume.getUserId() == null) {
+                        return "用户ID不能为空";
+                    }
+                    if (!StringUtils.hasText(resume.getResumeName())) {
+                        return "简历名称不能为空";
+                    }
+                    return null;
+                },
+                // 批量保存
+                batch -> resumeService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

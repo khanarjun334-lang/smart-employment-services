@@ -21,6 +21,12 @@
         <div class="job-actions">
           <button class="btn-primary" @click="applyJob">立即投递</button>
           <button class="btn-secondary" @click="startChat">在线沟通</button>
+          <CollectButton 
+            v-if="job.id" 
+            :job-id="job.id" 
+            :collected="isCollected"
+            @change="onCollectChange"
+          />
         </div>
       </div>
 
@@ -124,12 +130,15 @@ import { ref, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import request from '@/utils/request'
 import { seekerChatApi } from '@/api/chat'
+import CollectButton from '@/components/business/CollectButton.vue'
+import { checkCollected } from '@/api/seeker/collection'
 
 const route = useRoute()
 const router = useRouter()
 
 const job = ref<any>(null)
 const loading = ref(true)
+const isCollected = ref(false)
 
 const toastVisible = ref(false)
 const toastMessage = ref('')
@@ -168,12 +177,32 @@ const loadJobDetail = async () => {
     const res = await request.get(`/seeker/jobs/${id}`)
     if (res.code === 200) {
       job.value = res.data
+      // 加载收藏状态
+      loadCollectStatus(Number(id))
     }
   } catch (error) {
     console.error('加载职位详情失败:', error)
   } finally {
     loading.value = false
   }
+}
+
+// 加载收藏状态
+const loadCollectStatus = async (jobId: number) => {
+  try {
+    const res = await checkCollected(jobId)
+    if (res.code === 200) {
+      isCollected.value = res.data
+    }
+  } catch (error) {
+    console.error('加载收藏状态失败:', error)
+  }
+}
+
+// 收藏状态变化回调
+const onCollectChange = (collected: boolean) => {
+  isCollected.value = collected
+  showToast(collected ? '收藏成功' : '已取消收藏', 'success')
 }
 
 const applyJob = async () => {

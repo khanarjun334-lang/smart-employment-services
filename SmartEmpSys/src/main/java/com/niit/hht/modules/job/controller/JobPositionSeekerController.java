@@ -106,4 +106,20 @@ public class JobPositionSeekerController {
         IPage<JobPositionDTO> result = jobPositionService.getCollectedPositions(userId, page, size);
         return Result.success(result);
     }
+
+    /**
+     * 检查职位是否已收藏
+     */
+    @ApiOperation("检查职位是否已收藏")
+    @GetMapping("/{id}/collected")
+    public Result<Boolean> checkCollected(@PathVariable Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        
+        boolean collected = jobCollectionService.lambdaQuery()
+                .eq(JobCollection::getUserId, userId)
+                .eq(JobCollection::getJobId, id)
+                .exists();
+        
+        return Result.success(collected);
+    }
 }

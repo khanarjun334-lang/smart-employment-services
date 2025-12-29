@@ -14,6 +14,8 @@
           <router-link to="/seeker/jobs" class="nav-item">职位</router-link>
           <router-link to="/seeker/companies" class="nav-item">公司</router-link>
           <router-link to="/seeker/announcements" class="nav-item">招聘公告</router-link>
+          <router-link to="/seeker/assessments" class="nav-item">人才测评</router-link>
+          <router-link to="/seeker/collections" class="nav-item">我的收藏</router-link>
           <router-link to="/seeker/interviews" class="nav-item">面试邀约</router-link>
           <router-link to="/seeker/chat" class="nav-item message-nav">
             <el-badge :value="unreadCount" :hidden="unreadCount === 0" :max="99">

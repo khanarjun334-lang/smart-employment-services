@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.BatchOperationService;
+import com.niit.hht.common.service.ExcelImportService;
+import com.niit.hht.common.service.dto.BatchResult;
 import com.niit.hht.modules.system.entity.SysUser;
 import com.niit.hht.modules.system.service.SysUserService;
 import io.swagger.annotations.Api;
@@ -11,6 +14,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -21,9 +25,8 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "用户管理")
 @RestController
@@ -31,6 +34,12 @@ import java.util.Map;
 public class SysUserController {
 
     private final SysUserService sysUserService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
+
+    @Autowired
+    private BatchOperationService batchOperationService;
 
     public SysUserController(SysUserService sysUserService) {
         this.sysUserService = sysUserService;
@@ -99,17 +108,27 @@ public class SysUserController {
 
     @ApiOperation("批量删除用户")
     @DeleteMapping("/batch")
-    public Result<Void> batchDelete(@RequestBody List<Long> ids) {
+    public Result<Map<String, Object>> batchDelete(@RequestBody List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Result.failure("请选择要删除的用户");
         }
-        sysUserService.removeByIds(ids);
-        return Result.success();
+        
+        // 使用BatchOperationService进行批量软删除
+        // Requirements: 9.1, 9.3, 9.4
+        BatchResult<Long> result = batchOperationService.batchDelete(
+                "sys_user",
+                ids,
+                true, // 软删除
+                // 关联检查器：检查用户角色关联
+                userIds -> batchOperationService.checkRelations("sys_user_role", "user_id", userIds)
+        );
+        
+        return Result.success(result.toMap());
     }
 
     @ApiOperation("批量修改用户状态")
     @PutMapping("/batch/status")
-    public Result<Void> batchUpdateStatus(@RequestBody Map<String, Object> params) {
+    public Result<Map<String, Object>> batchUpdateStatus(@RequestBody Map<String, Object> params) {
         @SuppressWarnings("unchecked")
         List<Integer> ids = (List<Integer>) params.get("ids");
         Integer status = (Integer) params.get("status");
@@ -123,8 +142,20 @@ public class SysUserController {
         for (Integer id : ids) {
             longIds.add(id.longValue());
         }
-        sysUserService.batchUpdateStatus(longIds, status);
-        return Result.success();
+        
+        // 使用BatchOperationService进行批量更新
+        // Requirements: 8.1, 8.3, 8.4
+        Map<String, Object> updateFields = new HashMap<>();
+        updateFields.put("status", status);
+        updateFields.put("update_time", LocalDateTime.now());
+        
+        BatchResult<Long> result = batchOperationService.batchUpdate(
+                "sys_user",
+                longIds,
+                updateFields
+        );
+        
+        return Result.success(result.toMap());
     }
 
     @ApiOperation("导出用户数据")
@@ -200,91 +231,42 @@ public class SysUserController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        // 预先查询已存在的用户名
+        Set<String> existingUsernames = Collections.synchronizedSet(new HashSet<>());
+        List<SysUser> allUsers = sysUserService.list();
+        allUsers.forEach(u -> existingUsernames.add(u.getUsername()));
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     SysUser user = new SysUser();
-                    // 用户名（必填）
-                    Cell usernameCell = row.getCell(0);
-                    if (usernameCell == null || usernameCell.getStringCellValue().trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：用户名不能为空");
-                        failCount++;
-                        continue;
+                    user.setUsername(ExcelImportService.getCellStringValue(row.getCell(0)));
+                    String password = ExcelImportService.getCellStringValue(row.getCell(1));
+                    user.setPassword(StringUtils.hasText(password) ? password : "123456");
+                    user.setEmail(ExcelImportService.getCellStringValue(row.getCell(2)));
+                    user.setPhone(ExcelImportService.getCellStringValue(row.getCell(3)));
+                    String typeText = ExcelImportService.getCellStringValue(row.getCell(4));
+                    user.setUserType(parseUserType(typeText));
+                    user.setStatus(1);
+                    return user;
+                },
+                // 校验器
+                user -> {
+                    if (!StringUtils.hasText(user.getUsername())) {
+                        return "用户名不能为空";
                     }
-                    user.setUsername(usernameCell.getStringCellValue().trim());
-
-                    // 检查用户名是否已存在
-                    LambdaQueryWrapper<SysUser> checkWrapper = new LambdaQueryWrapper<>();
-                    checkWrapper.eq(SysUser::getUsername, user.getUsername());
-                    if (sysUserService.count(checkWrapper) > 0) {
-                        errors.add("第" + (i + 1) + "行：用户名已存在");
-                        failCount++;
-                        continue;
+                    if (!existingUsernames.add(user.getUsername())) {
+                        return user.getUsername() + ": 用户名已存在";
                     }
-
-                    // 密码（必填）
-                    Cell passwordCell = row.getCell(1);
-                    if (passwordCell == null || passwordCell.getStringCellValue().trim().isEmpty()) {
-                        user.setPassword("123456"); // 默认密码
-                    } else {
-                        user.setPassword(passwordCell.getStringCellValue().trim());
-                    }
-
-                    // 邮箱
-                    Cell emailCell = row.getCell(2);
-                    if (emailCell != null) {
-                        user.setEmail(emailCell.getStringCellValue().trim());
-                    }
-
-                    // 手机号
-                    Cell phoneCell = row.getCell(3);
-                    if (phoneCell != null) {
-                        if (phoneCell.getCellType() == CellType.NUMERIC) {
-                            user.setPhone(String.valueOf((long) phoneCell.getNumericCellValue()));
-                        } else {
-                            user.setPhone(phoneCell.getStringCellValue().trim());
-                        }
-                    }
-
-                    // 用户类型
-                    Cell userTypeCell = row.getCell(4);
-                    if (userTypeCell != null) {
-                        String typeText = userTypeCell.getStringCellValue().trim();
-                        user.setUserType(parseUserType(typeText));
-                    } else {
-                        user.setUserType(1); // 默认求职者
-                    }
-
-                    // 状态
-                    user.setStatus(1); // 默认启用
-
-                    sysUserService.save(user);
-                    successCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new java.util.HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return null;
+                },
+                // 批量保存
+                batch -> sysUserService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

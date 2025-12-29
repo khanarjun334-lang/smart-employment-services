@@ -274,6 +274,30 @@ const router = createRouter({
           name: 'SeekerInterviews',
           component: () => import('@/views/seeker/interviews/InterviewList.vue'),
           meta: { title: '面试邀约', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'assessments',
+          name: 'SeekerAssessments',
+          component: () => import('@/views/seeker/assessments/AssessmentList.vue'),
+          meta: { title: '人才测评', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'assessments/:id',
+          name: 'SeekerAssessmentDetail',
+          component: () => import('@/views/seeker/assessments/AssessmentDetail.vue'),
+          meta: { title: '开始测评', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'assessments/result/:resultId',
+          name: 'SeekerAssessmentResult',
+          component: () => import('@/views/seeker/assessments/AssessmentResult.vue'),
+          meta: { title: '测评结果', allowedRoles: [UserType.SEEKER] }
+        },
+        {
+          path: 'collections',
+          name: 'SeekerCollections',
+          component: () => import('@/views/seeker/collections/MyCollections.vue'),
+          meta: { title: '我的收藏', allowedRoles: [UserType.SEEKER] }
         }
       ]
     },
@@ -320,6 +344,12 @@ const router = createRouter({
           name: 'CompanyChatSession',
           component: () => import('@/views/company/chat/ChatPage.vue'),
           meta: { title: '消息', allowedRoles: [UserType.COMPANY] }
+        },
+        {
+          path: 'statistics',
+          name: 'CompanyStatistics',
+          component: () => import('@/views/company/statistics/StatisticsDashboard.vue'),
+          meta: { title: '数据分析', allowedRoles: [UserType.COMPANY] }
         }
       ]
     },
@@ -360,6 +390,18 @@ const router = createRouter({
           name: 'UniversityProfile',
           component: () => import('@/views/university/profile/index.vue'),
           meta: { title: '高校信息', allowedRoles: [UserType.UNIVERSITY] }
+        },
+        {
+          path: 'announcements',
+          name: 'UniversityAnnouncements',
+          component: () => import('@/views/university/announcements/AnnouncementManage.vue'),
+          meta: { title: '资讯管理', allowedRoles: [UserType.UNIVERSITY] }
+        },
+        {
+          path: 'announcements/edit/:id?',
+          name: 'UniversityAnnouncementEdit',
+          component: () => import('@/views/university/announcements/AnnouncementEdit.vue'),
+          meta: { title: '编辑资讯', allowedRoles: [UserType.UNIVERSITY] }
         }
       ]
     },

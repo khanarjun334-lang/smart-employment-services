@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.BatchOperationService;
+import com.niit.hht.common.service.ExcelImportService;
+import com.niit.hht.common.service.dto.BatchResult;
 import com.niit.hht.modules.company.entity.Company;
 import com.niit.hht.modules.company.service.CompanyService;
 import io.swagger.annotations.Api;
@@ -11,6 +14,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,9 +24,8 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "企业管理")
 @RestController
@@ -30,6 +33,12 @@ import java.util.Map;
 public class CompanyAdminController {
 
     private final CompanyService companyService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
+
+    @Autowired
+    private BatchOperationService batchOperationService;
 
     public CompanyAdminController(CompanyService companyService) {
         this.companyService = companyService;
@@ -90,17 +99,27 @@ public class CompanyAdminController {
 
     @ApiOperation("批量删除企业")
     @DeleteMapping("/batch")
-    public Result<Void> batchDelete(@RequestBody List<Long> ids) {
+    public Result<Map<String, Object>> batchDelete(@RequestBody List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Result.failure("请选择要删除的企业");
         }
-        companyService.removeByIds(ids);
-        return Result.success();
+        
+        // 使用BatchOperationService进行批量软删除
+        // Requirements: 9.1, 9.3, 9.4
+        BatchResult<Long> result = batchOperationService.batchDelete(
+                "company",
+                ids,
+                true, // 软删除
+                // 关联检查器：检查职位关联
+                companyIds -> batchOperationService.checkRelations("job_position", "company_id", companyIds)
+        );
+        
+        return Result.success(result.toMap());
     }
 
     @ApiOperation("批量修改企业状态")
     @PutMapping("/batch/status")
-    public Result<Void> batchUpdateStatus(@RequestBody Map<String, Object> params) {
+    public Result<Map<String, Object>> batchUpdateStatus(@RequestBody Map<String, Object> params) {
         @SuppressWarnings("unchecked")
         List<Integer> ids = (List<Integer>) params.get("ids");
         Integer status = (Integer) params.get("status");
@@ -114,8 +133,20 @@ public class CompanyAdminController {
         for (Integer id : ids) {
             longIds.add(id.longValue());
         }
-        companyService.batchUpdateStatus(longIds, status);
-        return Result.success();
+        
+        // 使用BatchOperationService进行批量更新
+        // Requirements: 8.1, 8.3, 8.4
+        Map<String, Object> updateFields = new HashMap<>();
+        updateFields.put("status", status);
+        updateFields.put("update_time", LocalDateTime.now());
+        
+        BatchResult<Long> result = batchOperationService.batchUpdate(
+                "company",
+                longIds,
+                updateFields
+        );
+        
+        return Result.success(result.toMap());
     }
 
     @ApiOperation("导出企业数据")
@@ -213,158 +244,44 @@ public class CompanyAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-            List<String> warnings = new ArrayList<>();
-
-            // 读取表头，建立列名到索引的映射
-            Row headerRow = sheet.getRow(0);
-            if (headerRow == null) {
-                return Result.failure("文件格式错误：缺少表头行");
-            }
-
-            Map<String, Integer> columnMap = new java.util.HashMap<>();
-            List<String> ignoredColumns = new ArrayList<>();
-            for (int j = 0; j < headerRow.getLastCellNum(); j++) {
-                Cell cell = headerRow.getCell(j);
-                if (cell != null) {
-                    String columnName = getCellStringValue(cell).trim()
-                            .replace("(必填)", "").replace("（必填）", "").trim();
-                    // 检测并记录需要忽略的列
-                    if ("ID".equalsIgnoreCase(columnName) || "id".equals(columnName) || 
-                        "状态".equals(columnName) || "创建时间".equals(columnName) || "更新时间".equals(columnName)) {
-                        ignoredColumns.add(columnName);
-                    }
-                    columnMap.put(columnName, j);
-                }
-            }
-
-            // 如果有忽略的列，添加警告信息
-            if (!ignoredColumns.isEmpty()) {
-                warnings.add("已自动忽略以下列（这些列在导入时不需要）：" + String.join(", ", ignoredColumns));
-            }
-
-            // 验证必填列是否存在
-            if (!columnMap.containsKey("企业名称")) {
-                return Result.failure("文件格式错误：缺少'企业名称'列");
-            }
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        // 预先查询已存在的企业名称
+        Set<String> existingNames = Collections.synchronizedSet(new HashSet<>());
+        List<Company> allCompanies = companyService.list();
+        allCompanies.forEach(c -> existingNames.add(c.getCompanyName()));
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     Company company = new Company();
-                    
-                    // 企业名称（必填）
-                    Integer nameIdx = columnMap.get("企业名称");
-                    Cell companyNameCell = nameIdx != null ? row.getCell(nameIdx) : null;
-                    if (companyNameCell == null || getCellStringValue(companyNameCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：企业名称不能为空");
-                        failCount++;
-                        continue;
-                    }
-                    company.setCompanyName(getCellStringValue(companyNameCell).trim());
-
-                    // 检查企业名称是否已存在
-                    LambdaQueryWrapper<Company> checkWrapper = new LambdaQueryWrapper<>();
-                    checkWrapper.eq(Company::getCompanyName, company.getCompanyName());
-                    if (companyService.count(checkWrapper) > 0) {
-                        errors.add("第" + (i + 1) + "行：企业名称'" + company.getCompanyName() + "'已存在");
-                        failCount++;
-                        continue;
-                    }
-
-                    // 所属行业
-                    Integer industryIdx = columnMap.get("所属行业");
-                    if (industryIdx != null) {
-                        Cell industryCell = row.getCell(industryIdx);
-                        if (industryCell != null) {
-                            company.setIndustry(getCellStringValue(industryCell).trim());
-                        }
-                    }
-
-                    // 企业规模
-                    Integer sizeIdx = columnMap.get("企业规模");
-                    if (sizeIdx != null) {
-                        Cell companySizeCell = row.getCell(sizeIdx);
-                        if (companySizeCell != null) {
-                            company.setCompanySize(getCellStringValue(companySizeCell).trim());
-                        }
-                    }
-
-                    // 联系人
-                    Integer contactPersonIdx = columnMap.get("联系人");
-                    if (contactPersonIdx != null) {
-                        Cell contactPersonCell = row.getCell(contactPersonIdx);
-                        if (contactPersonCell != null) {
-                            company.setContactPerson(getCellStringValue(contactPersonCell).trim());
-                        }
-                    }
-
-                    // 联系电话
-                    Integer contactPhoneIdx = columnMap.get("联系电话");
-                    if (contactPhoneIdx != null) {
-                        Cell contactPhoneCell = row.getCell(contactPhoneIdx);
-                        if (contactPhoneCell != null) {
-                            company.setContactPhone(getCellStringValue(contactPhoneCell).trim());
-                        }
-                    }
-
-                    // 联系邮箱
-                    Integer contactEmailIdx = columnMap.get("联系邮箱");
-                    if (contactEmailIdx != null) {
-                        Cell contactEmailCell = row.getCell(contactEmailIdx);
-                        if (contactEmailCell != null) {
-                            company.setContactEmail(getCellStringValue(contactEmailCell).trim());
-                        }
-                    }
-
-                    // 城市
-                    Integer cityIdx = columnMap.get("城市");
-                    if (cityIdx != null) {
-                        Cell cityCell = row.getCell(cityIdx);
-                        if (cityCell != null) {
-                            company.setCity(getCellStringValue(cityCell).trim());
-                        }
-                    }
-
-                    // 地址
-                    Integer addressIdx = columnMap.get("地址");
-                    if (addressIdx != null) {
-                        Cell addressCell = row.getCell(addressIdx);
-                        if (addressCell != null) {
-                            company.setAddress(getCellStringValue(addressCell).trim());
-                        }
-                    }
-
-                    // 状态默认为未认证
+                    company.setCompanyName(ExcelImportService.getCellStringValue(row.getCell(0)));
+                    company.setIndustry(ExcelImportService.getCellStringValue(row.getCell(1)));
+                    company.setCompanySize(ExcelImportService.getCellStringValue(row.getCell(2)));
+                    company.setContactPerson(ExcelImportService.getCellStringValue(row.getCell(3)));
+                    company.setContactPhone(ExcelImportService.getCellStringValue(row.getCell(4)));
+                    company.setContactEmail(ExcelImportService.getCellStringValue(row.getCell(5)));
+                    company.setCity(ExcelImportService.getCellStringValue(row.getCell(6)));
+                    company.setAddress(ExcelImportService.getCellStringValue(row.getCell(7)));
                     company.setStatus(0);
                     company.setCreateTime(LocalDateTime.now());
-
-                    companyService.save(company);
-                    successCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new java.util.HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            result.put("warnings", warnings);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return company;
+                },
+                // 校验器
+                company -> {
+                    if (!StringUtils.hasText(company.getCompanyName())) {
+                        return "企业名称不能为空";
+                    }
+                    if (!existingNames.add(company.getCompanyName())) {
+                        return company.getCompanyName() + ": 企业名称已存在";
+                    }
+                    return null;
+                },
+                // 批量保存
+                batch -> companyService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

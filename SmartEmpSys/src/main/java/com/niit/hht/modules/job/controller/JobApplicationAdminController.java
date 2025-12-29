@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.ExcelImportService;
 import com.niit.hht.modules.job.entity.JobApplication;
 import com.niit.hht.modules.job.entity.JobPosition;
 import com.niit.hht.modules.job.service.JobApplicationService;
@@ -15,6 +16,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -24,10 +26,8 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "职位投递管理")
 @RestController
@@ -37,6 +37,9 @@ public class JobApplicationAdminController {
     private final JobApplicationService jobApplicationService;
     private final JobPositionService jobPositionService;
     private final JobSeekerService jobSeekerService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
 
     public JobApplicationAdminController(JobApplicationService jobApplicationService,
                                          JobPositionService jobPositionService,
@@ -211,95 +214,50 @@ public class JobApplicationAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        // 预先查询职位和求职者信息
+        Map<Long, JobPosition> positionMap = new HashMap<>();
+        jobPositionService.list().forEach(p -> positionMap.put(p.getId(), p));
+        Set<Long> seekerUserIds = new HashSet<>();
+        jobSeekerService.list().forEach(s -> seekerUserIds.add(s.getUserId()));
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     JobApplication application = new JobApplication();
-                    
-                    // 职位ID（必填）
-                    Cell jobIdCell = row.getCell(0);
-                    if (jobIdCell == null || getCellStringValue(jobIdCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：职位ID不能为空");
-                        failCount++;
-                        continue;
-                    }
-                    Long jobId = Long.parseLong(getCellStringValue(jobIdCell).trim());
-                    
-                    // 验证职位是否存在
-                    JobPosition position = jobPositionService.getById(jobId);
-                    if (position == null) {
-                        errors.add("第" + (i + 1) + "行：职位ID不存在");
-                        failCount++;
-                        continue;
-                    }
-                    application.setJobId(jobId);
-                    application.setCompanyId(position.getCompanyId());
-
-                    // 用户ID（必填）
-                    Cell userIdCell = row.getCell(1);
-                    if (userIdCell == null || getCellStringValue(userIdCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：用户ID不能为空");
-                        failCount++;
-                        continue;
-                    }
-                    Long userId = Long.parseLong(getCellStringValue(userIdCell).trim());
-                    
-                    // 验证求职者是否存在
-                    JobSeeker seeker = jobSeekerService.lambdaQuery().eq(JobSeeker::getUserId, userId).one();
-                    if (seeker == null) {
-                        errors.add("第" + (i + 1) + "行：用户ID对应的求职者不存在");
-                        failCount++;
-                        continue;
-                    }
-                    application.setUserId(userId);
-
-                    // 简历ID
-                    Cell resumeIdCell = row.getCell(2);
-                    if (resumeIdCell != null && !getCellStringValue(resumeIdCell).trim().isEmpty()) {
-                        application.setResumeId(Long.parseLong(getCellStringValue(resumeIdCell).trim()));
-                    }
-
-                    // 状态
-                    Cell statusCell = row.getCell(3);
-                    if (statusCell != null && !getCellStringValue(statusCell).trim().isEmpty()) {
-                        application.setStatus(Integer.parseInt(getCellStringValue(statusCell).trim()));
-                    } else {
-                        application.setStatus(1); // 默认已投递
-                    }
-
+                    application.setJobId(ExcelImportService.getCellLongValue(row.getCell(0)));
+                    application.setUserId(ExcelImportService.getCellLongValue(row.getCell(1)));
+                    application.setResumeId(ExcelImportService.getCellLongValue(row.getCell(2)));
+                    Integer status = ExcelImportService.getCellIntValue(row.getCell(3));
+                    application.setStatus(status != null ? status : 1);
                     application.setApplyTime(LocalDateTime.now());
                     application.setCreateTime(LocalDateTime.now());
-
-                    jobApplicationService.save(application);
-                    successCount++;
-                } catch (NumberFormatException e) {
-                    errors.add("第" + (i + 1) + "行：ID格式错误");
-                    failCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return application;
+                },
+                // 校验器
+                application -> {
+                    if (application.getJobId() == null) {
+                        return "职位ID不能为空";
+                    }
+                    if (application.getUserId() == null) {
+                        return "用户ID不能为空";
+                    }
+                    JobPosition position = positionMap.get(application.getJobId());
+                    if (position == null) {
+                        return "职位ID " + application.getJobId() + " 不存在";
+                    }
+                    application.setCompanyId(position.getCompanyId());
+                    if (!seekerUserIds.contains(application.getUserId())) {
+                        return "用户ID " + application.getUserId() + " 对应的求职者不存在";
+                    }
+                    return null;
+                },
+                // 批量保存
+                batch -> jobApplicationService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

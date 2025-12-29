@@ -70,23 +70,43 @@ public class AssessmentResultServiceImpl extends ServiceImpl<AssessmentResultMap
 
             if (question != null && question.getScoreRule() != null) {
                 try {
-                    // 解析计分规则 {"A": {"score": 5, "dimension": "E"}, "B": {"score": 3, "dimension": "I"}}
-                    Map<String, Map<String, Object>> scoreRule = objectMapper.readValue(
+                    // 解析计分规则，支持两种格式：
+                    // 格式1: {"A": {"score": 5, "dimension": "E"}, "B": {"score": 3, "dimension": "I"}}
+                    // 格式2: {"A": {"I": 2}, "B": {"S": 2}} 或 {"A": 5, "B": 0}
+                    Map<String, Object> scoreRule = objectMapper.readValue(
                             question.getScoreRule(),
-                            new TypeReference<Map<String, Map<String, Object>>>() {}
+                            new TypeReference<Map<String, Object>>() {}
                     );
 
-                    Map<String, Object> answerRule = scoreRule.get(answerItem.getAnswer());
+                    Object answerRule = scoreRule.get(answerItem.getAnswer());
                     if (answerRule != null) {
-                        // 获取分数
-                        Object scoreObj = answerRule.get("score");
-                        BigDecimal score = scoreObj != null ? new BigDecimal(scoreObj.toString()) : BigDecimal.ZERO;
-                        totalScore = totalScore.add(score);
-
-                        // 获取维度并累加
-                        String dimension = (String) answerRule.get("dimension");
-                        if (dimension != null) {
-                            dimensionScores.merge(dimension, score, BigDecimal::add);
+                        if (answerRule instanceof Map) {
+                            @SuppressWarnings("unchecked")
+                            Map<String, Object> ruleMap = (Map<String, Object>) answerRule;
+                            
+                            // 检查是否是格式1（有score和dimension字段）
+                            if (ruleMap.containsKey("score")) {
+                                Object scoreObj = ruleMap.get("score");
+                                BigDecimal score = scoreObj != null ? new BigDecimal(scoreObj.toString()) : BigDecimal.ZERO;
+                                totalScore = totalScore.add(score);
+                                
+                                String dimension = (String) ruleMap.get("dimension");
+                                if (dimension != null) {
+                                    dimensionScores.merge(dimension, score, BigDecimal::add);
+                                }
+                            } else {
+                                // 格式2: {"I": 2} - 键是维度，值是分数
+                                for (Map.Entry<String, Object> entry : ruleMap.entrySet()) {
+                                    String dimension = entry.getKey();
+                                    BigDecimal score = new BigDecimal(entry.getValue().toString());
+                                    totalScore = totalScore.add(score);
+                                    dimensionScores.merge(dimension, score, BigDecimal::add);
+                                }
+                            }
+                        } else if (answerRule instanceof Number) {
+                            // 简单格式: {"A": 5, "B": 0} - 直接是分数
+                            BigDecimal score = new BigDecimal(answerRule.toString());
+                            totalScore = totalScore.add(score);
                         }
                     }
                 } catch (JsonProcessingException e) {
@@ -206,8 +226,17 @@ public class AssessmentResultServiceImpl extends ServiceImpl<AssessmentResultMap
      * 生成结果描述
      */
     private String generateResultContent(String resultType, Integer questionnaireType) {
-        // 简化实现，实际应该从数据库或配置中获取
-        if (questionnaireType == 2) {
+        if (questionnaireType == 1) {
+            // 霍兰德职业兴趣描述
+            Map<String, String> hollandDescriptions = new HashMap<>();
+            hollandDescriptions.put("R", "实际型(R) - 您喜欢动手操作、使用工具和机械设备。您务实、稳重，喜欢具体的任务和明确的结果。您在需要体力活动或技术操作的环境中表现出色。");
+            hollandDescriptions.put("I", "研究型(I) - 您喜欢思考和分析问题，对科学研究和技术探索有浓厚兴趣。您善于观察、学习和解决复杂问题，喜欢独立工作和深入研究。");
+            hollandDescriptions.put("A", "艺术型(A) - 您富有创造力和想象力，喜欢自由和创新的工作环境。您善于表达自己的想法和情感，对美学和艺术有独特的感知能力。");
+            hollandDescriptions.put("S", "社会型(S) - 您喜欢与人交往，善于沟通和帮助他人。您有同理心，乐于助人，在团队合作和服务他人的工作中能够获得满足感。");
+            hollandDescriptions.put("E", "企业型(E) - 您有领导才能和说服力，喜欢影响和带领他人。您有冒险精神，善于把握机会，在管理和商业领域有很大的发展潜力。");
+            hollandDescriptions.put("C", "常规型(C) - 您做事有条理，注重细节和准确性。您喜欢有规律、有秩序的工作环境，在需要精确和系统化的工作中表现出色。");
+            return hollandDescriptions.getOrDefault(resultType, "您的职业兴趣类型独特，具有多元化的特质。建议结合多个领域探索适合自己的职业方向。");
+        } else if (questionnaireType == 2) {
             // MBTI描述
             Map<String, String> mbtiDescriptions = new HashMap<>();
             mbtiDescriptions.put("INTJ", "建筑师型 - 富有想象力和战略性的思想家，一切皆在计划之中。");
@@ -227,6 +256,9 @@ public class AssessmentResultServiceImpl extends ServiceImpl<AssessmentResultMap
             mbtiDescriptions.put("ESTP", "企业家型 - 聪明、精力充沛、善于感知的人，真正享受生活在边缘。");
             mbtiDescriptions.put("ESFP", "表演者型 - 自发的、精力充沛的、热情的表演者，生活永远不会无聊。");
             return mbtiDescriptions.getOrDefault(resultType, "您的性格类型独特，具有多元化的特质。");
+        } else if (questionnaireType == 3) {
+            // 能力评估描述
+            return "根据您的能力测评结果，您在该领域表现出色。您具备良好的综合能力，建议继续发挥优势，同时关注薄弱环节的提升。";
         }
         return "根据您的测评结果，您在该领域表现出色。";
     }
@@ -235,7 +267,17 @@ public class AssessmentResultServiceImpl extends ServiceImpl<AssessmentResultMap
      * 生成职业建议
      */
     private String generateCareerSuggestion(String resultType, Integer questionnaireType) {
-        if (questionnaireType == 2) {
+        if (questionnaireType == 1) {
+            // 霍兰德职业兴趣建议
+            Map<String, String> hollandCareers = new HashMap<>();
+            hollandCareers.put("R", "适合职业：工程师、技术员、机械师、建筑师、电工、厨师、运动员、农业技术员、质检员");
+            hollandCareers.put("I", "适合职业：科学家、程序员、数据分析师、研究员、医生、药剂师、经济学家、心理学家、大学教授");
+            hollandCareers.put("A", "适合职业：设计师、艺术家、作家、音乐家、摄影师、演员、导演、广告创意、室内设计师");
+            hollandCareers.put("S", "适合职业：教师、护士、心理咨询师、社会工作者、人力资源、客服经理、培训师、医生、公关专员");
+            hollandCareers.put("E", "适合职业：企业家、销售经理、市场总监、律师、政治家、项目经理、投资顾问、房产经纪人");
+            hollandCareers.put("C", "适合职业：会计师、审计师、银行职员、行政助理、档案管理员、统计员、税务师、出纳、秘书");
+            return hollandCareers.getOrDefault(resultType, "建议根据个人兴趣和能力，结合市场需求选择适合的职业方向。可以尝试多个领域的实习或兼职，找到最适合自己的发展道路。");
+        } else if (questionnaireType == 2) {
             Map<String, String> mbtiCareers = new HashMap<>();
             mbtiCareers.put("INTJ", "适合职业：科学家、工程师、战略规划师、投资分析师、软件架构师");
             mbtiCareers.put("INTP", "适合职业：程序员、数据分析师、研究员、哲学家、技术顾问");
@@ -254,6 +296,9 @@ public class AssessmentResultServiceImpl extends ServiceImpl<AssessmentResultMap
             mbtiCareers.put("ESTP", "适合职业：销售、企业家、运动员、警察、消防员");
             mbtiCareers.put("ESFP", "适合职业：演员、销售、活动策划、导游、公关");
             return mbtiCareers.getOrDefault(resultType, "建议根据个人兴趣和能力选择适合的职业方向。");
+        } else if (questionnaireType == 3) {
+            // 能力评估建议
+            return "根据您的能力测评结果，建议您在现有优势领域深耕发展，同时通过学习和实践提升薄弱环节。可以考虑参加相关培训课程或获取专业认证，提升职场竞争力。";
         }
         return "建议结合个人兴趣和市场需求，选择适合的职业发展方向。";
     }

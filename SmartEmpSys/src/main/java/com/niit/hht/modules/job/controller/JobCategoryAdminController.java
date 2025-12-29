@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.ExcelImportService;
 import com.niit.hht.modules.job.entity.JobCategory;
 import com.niit.hht.modules.job.service.JobCategoryService;
 import io.swagger.annotations.Api;
@@ -11,6 +12,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,9 +22,8 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "职位分类管理")
 @RestController
@@ -30,6 +31,9 @@ import java.util.Map;
 public class JobCategoryAdminController {
 
     private final JobCategoryService jobCategoryService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
 
     public JobCategoryAdminController(JobCategoryService jobCategoryService) {
         this.jobCategoryService = jobCategoryService;
@@ -195,96 +199,40 @@ public class JobCategoryAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        // 预先查询已存在的分类名称
+        Set<String> existingNames = Collections.synchronizedSet(new HashSet<>());
+        List<JobCategory> allCategories = jobCategoryService.list();
+        allCategories.forEach(c -> existingNames.add(c.getName()));
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     JobCategory category = new JobCategory();
-                    // 分类名称（必填）
-                    Cell nameCell = row.getCell(0);
-                    if (nameCell == null || getCellStringValue(nameCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：分类名称不能为空");
-                        failCount++;
-                        continue;
+                    category.setName(ExcelImportService.getCellStringValue(row.getCell(0)));
+                    Long parentId = ExcelImportService.getCellLongValue(row.getCell(1));
+                    category.setParentId(parentId != null ? parentId : 0L);
+                    Integer sortOrder = ExcelImportService.getCellIntValue(row.getCell(2));
+                    category.setSortOrder(sortOrder != null ? sortOrder : 0);
+                    category.setStatus(1);
+                    return category;
+                },
+                // 校验器
+                category -> {
+                    if (!StringUtils.hasText(category.getName())) {
+                        return "分类名称不能为空";
                     }
-                    category.setName(getCellStringValue(nameCell).trim());
-
-                    // 检查分类名称是否已存在
-                    LambdaQueryWrapper<JobCategory> checkWrapper = new LambdaQueryWrapper<>();
-                    checkWrapper.eq(JobCategory::getName, category.getName());
-                    if (jobCategoryService.count(checkWrapper) > 0) {
-                        errors.add("第" + (i + 1) + "行：分类名称已存在");
-                        failCount++;
-                        continue;
+                    if (!existingNames.add(category.getName())) {
+                        return category.getName() + ": 分类名称已存在";
                     }
-
-                    // 父级ID
-                    Cell parentIdCell = row.getCell(1);
-                    if (parentIdCell != null) {
-                        try {
-                            if (parentIdCell.getCellType() == CellType.NUMERIC) {
-                                category.setParentId((long) parentIdCell.getNumericCellValue());
-                            } else {
-                                String val = getCellStringValue(parentIdCell).trim();
-                                if (!val.isEmpty()) {
-                                    category.setParentId(Long.parseLong(val));
-                                }
-                            }
-                        } catch (Exception e) {
-                            category.setParentId(0L);
-                        }
-                    } else {
-                        category.setParentId(0L);
-                    }
-
-                    // 排序
-                    Cell sortCell = row.getCell(2);
-                    if (sortCell != null) {
-                        try {
-                            if (sortCell.getCellType() == CellType.NUMERIC) {
-                                category.setSortOrder((int) sortCell.getNumericCellValue());
-                            } else {
-                                String val = getCellStringValue(sortCell).trim();
-                                if (!val.isEmpty()) {
-                                    category.setSortOrder(Integer.parseInt(val));
-                                }
-                            }
-                        } catch (Exception e) {
-                            category.setSortOrder(0);
-                        }
-                    } else {
-                        category.setSortOrder(0);
-                    }
-
-                    // 状态
-                    category.setStatus(1); // 默认启用
-
-                    jobCategoryService.save(category);
-                    successCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new java.util.HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return null;
+                },
+                // 批量保存
+                batch -> jobCategoryService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")

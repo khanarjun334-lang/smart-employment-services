@@ -35,9 +35,13 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
     @Autowired
     private JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    @Autowired
+    private BatchOperationConfig batchOperationConfig;
+
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        // 使用配置的BCrypt强度（默认为4，提升加密速度）
+        return new BCryptPasswordEncoder(batchOperationConfig.getBcryptStrength());
     }
 
     @Bean

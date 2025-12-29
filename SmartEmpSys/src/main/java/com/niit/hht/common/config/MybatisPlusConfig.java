@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@MapperScan("com.niit.hht.modules.**.mapper")
+@MapperScan({"com.niit.hht.modules.**.mapper", "com.niit.hht.common.mapper"})
 public class MybatisPlusConfig {
 
     @Bean

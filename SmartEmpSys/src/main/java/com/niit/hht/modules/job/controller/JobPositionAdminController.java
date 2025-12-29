@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
+import com.niit.hht.common.service.BatchOperationService;
+import com.niit.hht.common.service.ExcelImportService;
+import com.niit.hht.common.service.dto.BatchResult;
 import com.niit.hht.modules.job.entity.JobPosition;
 import com.niit.hht.modules.job.service.JobPositionService;
 import io.swagger.annotations.Api;
@@ -11,6 +14,7 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -21,9 +25,8 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Api(tags = "职位管理")
 @RestController
@@ -31,6 +34,12 @@ import java.util.Map;
 public class JobPositionAdminController {
 
     private final JobPositionService jobPositionService;
+    
+    @Autowired
+    private ExcelImportService excelImportService;
+
+    @Autowired
+    private BatchOperationService batchOperationService;
 
     public JobPositionAdminController(JobPositionService jobPositionService) {
         this.jobPositionService = jobPositionService;
@@ -84,17 +93,27 @@ public class JobPositionAdminController {
 
     @ApiOperation("批量删除职位")
     @DeleteMapping("/batch")
-    public Result<Void> batchDelete(@RequestBody List<Long> ids) {
+    public Result<Map<String, Object>> batchDelete(@RequestBody List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Result.failure("请选择要删除的职位");
         }
-        jobPositionService.removeByIds(ids);
-        return Result.success();
+        
+        // 使用BatchOperationService进行批量软删除
+        // Requirements: 9.1, 9.3, 9.4
+        BatchResult<Long> result = batchOperationService.batchDelete(
+                "job_position",
+                ids,
+                true, // 软删除
+                // 关联检查器：检查投递记录关联
+                positionIds -> batchOperationService.checkRelations("job_application", "position_id", positionIds)
+        );
+        
+        return Result.success(result.toMap());
     }
 
     @ApiOperation("批量修改职位状态")
     @PutMapping("/batch/status")
-    public Result<Void> batchUpdateStatus(@RequestBody Map<String, Object> params) {
+    public Result<Map<String, Object>> batchUpdateStatus(@RequestBody Map<String, Object> params) {
         @SuppressWarnings("unchecked")
         List<Integer> ids = (List<Integer>) params.get("ids");
         Integer status = (Integer) params.get("status");
@@ -108,8 +127,20 @@ public class JobPositionAdminController {
         for (Integer id : ids) {
             longIds.add(id.longValue());
         }
-        jobPositionService.batchUpdateStatus(longIds, status);
-        return Result.success();
+        
+        // 使用BatchOperationService进行批量更新
+        // Requirements: 8.1, 8.3, 8.4
+        Map<String, Object> updateFields = new HashMap<>();
+        updateFields.put("status", status);
+        updateFields.put("update_time", LocalDateTime.now());
+        
+        BatchResult<Long> result = batchOperationService.batchUpdate(
+                "job_position",
+                longIds,
+                updateFields
+        );
+        
+        return Result.success(result.toMap());
     }
 
     @ApiOperation("导出职位数据")
@@ -208,140 +239,52 @@ public class JobPositionAdminController {
         if (file.isEmpty()) {
             return Result.failure("请选择要导入的文件");
         }
-        try {
-            Workbook workbook = WorkbookFactory.create(file.getInputStream());
-            Sheet sheet = workbook.getSheetAt(0);
-            
-            int successCount = 0;
-            int failCount = 0;
-            List<String> errors = new ArrayList<>();
-
-            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) continue;
-
-                try {
+        
+        Map<String, Object> result = excelImportService.importFromExcel(
+                file,
+                // 行数据转换器
+                row -> {
                     JobPosition position = new JobPosition();
-                    // 职位名称（必填）
-                    Cell titleCell = row.getCell(0);
-                    if (titleCell == null || getCellStringValue(titleCell).trim().isEmpty()) {
-                        errors.add("第" + (i + 1) + "行：职位名称不能为空");
-                        failCount++;
-                        continue;
+                    position.setTitle(ExcelImportService.getCellStringValue(row.getCell(0)));
+                    String typeText = ExcelImportService.getCellStringValue(row.getCell(1));
+                    position.setJobType(parseJobType(typeText));
+                    position.setEducation(ExcelImportService.getCellStringValue(row.getCell(2)));
+                    position.setExperience(ExcelImportService.getCellStringValue(row.getCell(3)));
+                    // 薪资
+                    String salaryMinStr = ExcelImportService.getCellStringValue(row.getCell(4));
+                    if (StringUtils.hasText(salaryMinStr)) {
+                        try { position.setSalaryMin(new BigDecimal(salaryMinStr)); } catch (Exception ignored) {}
                     }
-                    position.setTitle(getCellStringValue(titleCell).trim());
-
-                    // 职位类型
-                    Cell jobTypeCell = row.getCell(1);
-                    if (jobTypeCell != null) {
-                        position.setJobType(parseJobType(getCellStringValue(jobTypeCell).trim()));
-                    } else {
-                        position.setJobType(1); // 默认全职
+                    String salaryMaxStr = ExcelImportService.getCellStringValue(row.getCell(5));
+                    if (StringUtils.hasText(salaryMaxStr)) {
+                        try { position.setSalaryMax(new BigDecimal(salaryMaxStr)); } catch (Exception ignored) {}
                     }
-
-                    // 学历要求
-                    Cell educationCell = row.getCell(2);
-                    if (educationCell != null) {
-                        position.setEducation(getCellStringValue(educationCell).trim());
-                    }
-
-                    // 工作经验
-                    Cell experienceCell = row.getCell(3);
-                    if (experienceCell != null) {
-                        position.setExperience(getCellStringValue(experienceCell).trim());
-                    }
-
-                    // 最低薪资
-                    Cell salaryMinCell = row.getCell(4);
-                    if (salaryMinCell != null) {
-                        try {
-                            if (salaryMinCell.getCellType() == CellType.NUMERIC) {
-                                position.setSalaryMin(BigDecimal.valueOf(salaryMinCell.getNumericCellValue()));
-                            } else {
-                                String val = getCellStringValue(salaryMinCell).trim();
-                                if (!val.isEmpty()) {
-                                    position.setSalaryMin(new BigDecimal(val));
-                                }
-                            }
-                        } catch (Exception e) {
-                            // 忽略解析错误
-                        }
-                    }
-
-                    // 最高薪资
-                    Cell salaryMaxCell = row.getCell(5);
-                    if (salaryMaxCell != null) {
-                        try {
-                            if (salaryMaxCell.getCellType() == CellType.NUMERIC) {
-                                position.setSalaryMax(BigDecimal.valueOf(salaryMaxCell.getNumericCellValue()));
-                            } else {
-                                String val = getCellStringValue(salaryMaxCell).trim();
-                                if (!val.isEmpty()) {
-                                    position.setSalaryMax(new BigDecimal(val));
-                                }
-                            }
-                        } catch (Exception e) {
-                            // 忽略解析错误
-                        }
-                    }
-
-                    // 城市
-                    Cell cityCell = row.getCell(6);
-                    if (cityCell != null) {
-                        position.setCity(getCellStringValue(cityCell).trim());
-                    }
-
-                    // 工作地址
-                    Cell addressCell = row.getCell(7);
-                    if (addressCell != null) {
-                        position.setAddress(getCellStringValue(addressCell).trim());
-                    }
-
-                    // 招聘人数
-                    Cell recruitNumCell = row.getCell(8);
-                    if (recruitNumCell != null) {
-                        try {
-                            if (recruitNumCell.getCellType() == CellType.NUMERIC) {
-                                position.setRecruitNum((int) recruitNumCell.getNumericCellValue());
-                            } else {
-                                String val = getCellStringValue(recruitNumCell).trim();
-                                if (!val.isEmpty()) {
-                                    position.setRecruitNum(Integer.parseInt(val));
-                                }
-                            }
-                        } catch (Exception e) {
-                            position.setRecruitNum(1);
-                        }
-                    } else {
-                        position.setRecruitNum(1);
-                    }
-
-                    // 初始化默认值
-                    position.setStatus(1); // 默认招聘中
+                    position.setCity(ExcelImportService.getCellStringValue(row.getCell(6)));
+                    position.setAddress(ExcelImportService.getCellStringValue(row.getCell(7)));
+                    Integer recruitNum = ExcelImportService.getCellIntValue(row.getCell(8));
+                    position.setRecruitNum(recruitNum != null ? recruitNum : 1);
+                    // 默认值
+                    position.setStatus(1);
                     position.setViewCount(0);
                     position.setApplyCount(0);
                     position.setIsTop(0);
                     position.setIsUrgent(0);
                     position.setPublishTime(LocalDateTime.now());
                     position.setExpireTime(LocalDateTime.now().plusDays(30));
-
-                    jobPositionService.save(position);
-                    successCount++;
-                } catch (Exception e) {
-                    errors.add("第" + (i + 1) + "行：" + e.getMessage());
-                    failCount++;
-                }
-            }
-            workbook.close();
-
-            Map<String, Object> result = new java.util.HashMap<>();
-            result.put("successCount", successCount);
-            result.put("failCount", failCount);
-            result.put("errors", errors);
-            return Result.success(result);
-        } catch (Exception e) {
-            return Result.failure("导入失败：" + e.getMessage());
-        }
+                    return position;
+                },
+                // 校验器
+                position -> {
+                    if (!StringUtils.hasText(position.getTitle())) {
+                        return "职位名称不能为空";
+                    }
+                    return null;
+                },
+                // 批量保存
+                batch -> jobPositionService.saveBatch(batch, 500)
+        );
+        
+        return Result.success(result);
     }
 
     @ApiOperation("下载导入模板")
