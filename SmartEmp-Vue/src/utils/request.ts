@@ -30,8 +30,8 @@ service.interceptors.request.use(
 // 响应拦截器
 service.interceptors.response.use(
   (response: AxiosResponse) => {
-    // 如果是 blob 响应（文件下载），直接返回 data
-    if (response.config.responseType === 'blob') {
+    // 如果是 blob 或 arraybuffer 响应（文件下载/PDF预览），直接返回 data
+    if (response.config.responseType === 'blob' || response.config.responseType === 'arraybuffer') {
       return response.data
     }
     

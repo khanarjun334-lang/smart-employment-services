@@ -17,6 +17,9 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
+  optimizeDeps: {
+    include: ['pdfjs-dist']
+  },
   test: {
     globals: true,
     environment: 'happy-dom',

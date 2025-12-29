@@ -38,25 +38,30 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         
         // 获取请求头中的 Token
         String authHeader = request.getHeader(header);
+        String token = null;
         
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            String token = authHeader.substring(7);
+            token = authHeader.substring(7);
+        }
+        
+        // 如果请求头中没有token，尝试从query参数获取（用于PDF预览等场景）
+        if (token == null) {
+            token = request.getParameter("token");
+        }
+        
+        if (token != null && jwtUtils.validateToken(token)) {
+            String username = jwtUtils.getUsernameFromToken(token);
             
-            // 验证 Token
-            if (jwtUtils.validateToken(token)) {
-                String username = jwtUtils.getUsernameFromToken(token);
-                
-                // 加载用户信息
-                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-                
-                // 创建认证对象
-                UsernamePasswordAuthenticationToken authentication = 
-                    new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                
-                // 设置到 Security 上下文
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-            }
+            // 加载用户信息
+            UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+            
+            // 创建认证对象
+            UsernamePasswordAuthenticationToken authentication = 
+                new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            
+            // 设置到 Security 上下文
+            SecurityContextHolder.getContext().setAuthentication(authentication);
         }
         
         filterChain.doFilter(request, response);

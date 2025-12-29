@@ -4,13 +4,18 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.niit.hht.common.result.Result;
 import com.niit.hht.common.utils.SecurityUtils;
 import com.niit.hht.modules.seeker.dto.ResumeDTO;
+import com.niit.hht.modules.seeker.service.ResumePdfService;
 import com.niit.hht.modules.seeker.service.ResumeService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
+import java.net.URLEncoder;
 
 /**
  * 求职者端简历管理控制器
@@ -22,6 +27,7 @@ import javax.validation.Valid;
 public class ResumeSeekerController {
 
     private final ResumeService resumeService;
+    private final ResumePdfService resumePdfService;
 
     /**
      * 创建简历
@@ -100,5 +106,51 @@ public class ResumeSeekerController {
     public Result<Integer> calculateCompleteness(@PathVariable Long id) {
         int completeness = resumeService.calculateCompleteness(id);
         return Result.success(completeness);
+    }
+    
+    /**
+     * 生成简历PDF（用于预览）
+     */
+    @ApiOperation("生成简历PDF")
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> generatePdf(@PathVariable Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        ResumeDTO dto = resumeService.getResumeDetail(id, userId);
+        byte[] pdfBytes = resumePdfService.generatePdf(dto);
+        
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDispositionFormData("inline", "resume.pdf");
+        
+        return ResponseEntity.ok()
+                .headers(headers)
+                .body(pdfBytes);
+    }
+    
+    /**
+     * 下载简历PDF
+     */
+    @ApiOperation("下载简历PDF")
+    @GetMapping("/{id}/pdf/download")
+    public ResponseEntity<byte[]> downloadPdf(@PathVariable Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        ResumeDTO dto = resumeService.getResumeDetail(id, userId);
+        byte[] pdfBytes = resumePdfService.generatePdf(dto);
+        
+        String filename = dto.getResumeName() != null ? dto.getResumeName() : "简历";
+        String encodedFilename;
+        try {
+            encodedFilename = URLEncoder.encode(filename + ".pdf", "UTF-8");
+        } catch (Exception e) {
+            encodedFilename = "resume.pdf";
+        }
+        
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.set(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encodedFilename);
+        
+        return ResponseEntity.ok()
+                .headers(headers)
+                .body(pdfBytes);
     }
 }

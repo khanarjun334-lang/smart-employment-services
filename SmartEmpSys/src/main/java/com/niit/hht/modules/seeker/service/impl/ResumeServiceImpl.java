@@ -33,14 +33,21 @@ public class ResumeServiceImpl extends ServiceImpl<ResumeMapper, Resume> impleme
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createResume(ResumeDTO dto, Long userId) {
-        // 验证求职者信息是否存在
+        // 检查求职者信息是否存在，如果不存在则自动创建
         JobSeeker seeker = jobSeekerMapper.selectOne(
                 new LambdaQueryWrapper<JobSeeker>()
                         .eq(JobSeeker::getUserId, userId)
         );
         
         if (seeker == null) {
-            throw new BusinessException("请先完善求职者个人信息");
+            // 自动创建求职者记录
+            seeker = new JobSeeker();
+            seeker.setUserId(userId);
+            seeker.setRealName(dto.getRealName());
+            seeker.setExpectedPosition(dto.getExpectedPosition());
+            seeker.setExpectedCity(dto.getExpectedCity());
+            seeker.setJobStatus(1); // 默认求职状态
+            jobSeekerMapper.insert(seeker);
         }
         
         // 创建简历

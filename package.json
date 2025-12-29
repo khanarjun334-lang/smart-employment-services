@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "pdfjs-dist": "^5.4.530",
+    "vue-pdf-embed": "^2.1.3"
+  }
+}
