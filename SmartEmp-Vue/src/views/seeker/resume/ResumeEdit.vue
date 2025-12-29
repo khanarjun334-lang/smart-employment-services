@@ -12,6 +12,13 @@
         <el-input v-model="form.resumeName" placeholder="未命名简历" class="resume-name-input" />
       </div>
       <div class="right-section">
+        <el-button @click="handleUploadPdf" :loading="parsing">
+          <el-icon><Upload /></el-icon>
+          上传PDF简历
+        </el-button>
+        <el-button @click="handleAiReview" :loading="reviewing" :disabled="!resumeId">
+          🤖 AI点评
+        </el-button>
         <el-button @click="handleSave">保存</el-button>
         <el-button type="primary" @click="handleDownload" :loading="downloading">
           <el-icon><Download /></el-icon>
@@ -19,6 +26,136 @@
         </el-button>
       </div>
     </div>
+
+    <!-- 隐藏的文件上传input -->
+    <input 
+      ref="pdfInputRef"
+      type="file" 
+      accept=".pdf,application/pdf" 
+      style="display: none"
+      @change="handlePdfFileChange"
+    />
+
+    <!-- PDF解析结果预览弹窗 -->
+    <el-dialog
+      v-model="parseResultVisible"
+      title="PDF简历解析结果"
+      width="700px"
+      :close-on-click-modal="false"
+    >
+      <div class="parse-result-dialog">
+        <el-alert 
+          title="解析结果可能不完全准确，请仔细核对后再导入" 
+          type="warning" 
+          :closable="false"
+          show-icon
+          style="margin-bottom: 16px"
+        />
+        
+        <div v-if="parsedData" class="parsed-content">
+          <!-- 基本信息 -->
+          <div class="parsed-section">
+            <h4>基本信息</h4>
+            <div class="parsed-grid">
+              <div class="parsed-item">
+                <label>姓名</label>
+                <el-input v-model="parsedData.realName" size="small" />
+              </div>
+              <div class="parsed-item">
+                <label>电话</label>
+                <el-input v-model="parsedData.phone" size="small" />
+              </div>
+              <div class="parsed-item">
+                <label>邮箱</label>
+                <el-input v-model="parsedData.email" size="small" />
+              </div>
+              <div class="parsed-item">
+                <label>期望职位</label>
+                <el-input v-model="parsedData.expectedPosition" size="small" />
+              </div>
+            </div>
+          </div>
+          
+          <!-- 教育背景 -->
+          <div class="parsed-section" v-if="parsedData.educations?.length">
+            <h4>教育背景 ({{ parsedData.educations.length }}条)</h4>
+            <div v-for="(edu, idx) in parsedData.educations" :key="idx" class="parsed-item-card">
+              <span>{{ edu.schoolName }} - {{ edu.major }} - {{ edu.degree }}</span>
+            </div>
+          </div>
+          
+          <!-- 工作经历 -->
+          <div class="parsed-section" v-if="parsedData.workExperiences?.length">
+            <h4>工作经历 ({{ parsedData.workExperiences.length }}条)</h4>
+            <div v-for="(work, idx) in parsedData.workExperiences" :key="idx" class="parsed-item-card">
+              <span>{{ work.companyName }} - {{ work.position }}</span>
+            </div>
+          </div>
+          
+          <!-- 项目经历 -->
+          <div class="parsed-section" v-if="parsedData.projects?.length">
+            <h4>项目经历 ({{ parsedData.projects.length }}条)</h4>
+            <div v-for="(proj, idx) in parsedData.projects" :key="idx" class="parsed-item-card">
+              <span>{{ proj.projectName }} - {{ proj.role }}</span>
+            </div>
+          </div>
+          
+          <!-- 技能 -->
+          <div class="parsed-section" v-if="parsedData.skills?.length">
+            <h4>技能特长 ({{ parsedData.skills.length }}项)</h4>
+            <div class="skill-list-preview">
+              <div v-for="(skill, idx) in parsedData.skills" :key="idx" class="skill-preview-item">
+                <div class="skill-preview-header">
+                  <el-input v-model="skill.skillName" size="small" placeholder="技能名称" style="width: 150px" />
+                  <el-select v-model="skill.level" size="small" placeholder="熟练度" style="width: 100px">
+                    <el-option label="了解" value="了解" />
+                    <el-option label="熟悉" value="熟悉" />
+                    <el-option label="熟练" value="熟练" />
+                    <el-option label="精通" value="精通" />
+                  </el-select>
+                </div>
+                <el-input v-model="skill.description" type="textarea" :rows="2" size="small" placeholder="技能描述（选填）" style="margin-top: 6px" />
+              </div>
+            </div>
+          </div>
+          
+          <!-- 自我评价 -->
+          <div class="parsed-section" v-if="parsedData.summary">
+            <h4>自我评价</h4>
+            <el-input v-model="parsedData.summary" type="textarea" :rows="3" size="small" />
+          </div>
+        </div>
+        
+        <!-- 导入选项 -->
+        <div class="import-options" v-if="hasExistingContent">
+          <el-radio-group v-model="importMode">
+            <el-radio value="replace">覆盖现有内容</el-radio>
+            <el-radio value="append">追加到现有内容</el-radio>
+          </el-radio-group>
+        </div>
+      </div>
+      
+      <template #footer>
+        <el-button @click="parseResultVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleConfirmImport">确认导入</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- AI点评弹窗 -->
+    <el-dialog
+      v-model="reviewDialogVisible"
+      title="🤖 AI简历点评"
+      width="800px"
+      :close-on-click-modal="false"
+    >
+      <div class="review-dialog-content">
+        <div v-if="reviewing" class="loading-state">
+          <div class="loading-spinner"></div>
+          <p>AI正在分析您的简历，请稍候...</p>
+        </div>
+        <div v-else class="review-content" v-html="renderMarkdown(reviewContent)"></div>
+      </div>
+    </el-dialog>
 
     <!-- 主内容区 -->
     <div class="main-content">
@@ -311,11 +448,21 @@
                     <div class="item-sub">{{ block.data.role }}</div>
                     <p class="item-desc" v-if="block.data.description">{{ block.data.description }}</p>
                   </div>
-                  <!-- 技能 -->
+                  <!-- 技能 - 单个显示（兼容旧数据） -->
                   <div v-else-if="block.type === 'skill'" class="skill-item">
                     <span class="skill-name">{{ block.data.skillName }}</span>
                     <span class="skill-level" v-if="block.data.level">{{ block.data.level }}</span>
                     <p class="skill-desc" v-if="block.data.description">{{ block.data.description }}</p>
+                  </div>
+                  <!-- 技能组 - 列表形式显示（包含描述） -->
+                  <div v-else-if="block.type === 'skills-group'" class="skills-list">
+                    <div v-for="(skill, idx) in block.data" :key="idx" class="skill-list-item">
+                      <div class="skill-header">
+                        <span class="skill-name">{{ skill.skillName }}</span>
+                        <span class="skill-level" v-if="skill.level">{{ skill.level }}</span>
+                      </div>
+                      <p class="skill-desc" v-if="skill.description">{{ skill.description }}</p>
+                    </div>
                   </div>
                 </template>
               </div>
@@ -336,15 +483,27 @@
 import { ref, reactive, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, Download, ArrowUp, Plus, Delete, Camera, Message, Phone } from '@element-plus/icons-vue'
+import { ArrowLeft, Download, ArrowUp, Plus, Delete, Camera, Message, Phone, Upload } from '@element-plus/icons-vue'
 import request from '@/utils/request'
-import { downloadResumePdf } from '@/api/seeker/resume'
+import { downloadResumePdf, parseResumePdf, aiReviewResume, type ParsedResumeDTO } from '@/api/seeker/resume'
 
 const router = useRouter()
 const route = useRoute()
 const isEdit = ref(false)
 const resumeId = ref<number | null>(null)
 const downloading = ref(false)
+
+// AI点评相关
+const reviewing = ref(false)
+const reviewDialogVisible = ref(false)
+const reviewContent = ref('')
+
+// PDF解析相关
+const pdfInputRef = ref<HTMLInputElement | null>(null)
+const parsing = ref(false)
+const parseResultVisible = ref(false)
+const parsedData = ref<ParsedResumeDTO | null>(null)
+const importMode = ref<'replace' | 'append'>('replace')
 
 // A4纸张尺寸（96dpi）
 const A4_WIDTH = 794
@@ -393,55 +552,64 @@ const form = reactive({
 // 估算内容块高度（像素）- 基于实际CSS样式计算
 // A4纸 794x1123px，内容区域 padding: 16px 32px
 const estimateBlockHeight = (type: string, data?: any): number => {
-  // 每行约能容纳 70 个中文字符（730px宽度 / 14px字体 ≈ 52字符，但中文字符宽度约为英文1.5倍）
+  // 每行约能容纳 50 个中文字符（730px宽度，font-size 13-14px）
   const CHARS_PER_LINE = 50
-  const LINE_HEIGHT = 24 // 14px * 1.7 行高
   
   switch (type) {
     case 'section-title': 
-      // margin: 16px 0 12px + padding-bottom: 8px + font-size: 18px + border: 3px
-      return 55
+      // margin: 12px 0 8px + padding-bottom: 6px + font-size: 16px + border: 2px
+      return 40
     case 'summary': {
       const text = data?.content || form.summary || ''
       const lines = Math.max(1, Math.ceil(text.length / CHARS_PER_LINE))
-      // font-size: 14px, line-height: 1.8
-      return lines * 25 + 8
+      // font-size: 13px, line-height: 1.7
+      return lines * 22 + 8
     }
     case 'education':
-      // padding: 12px 0 + item-header + item-sub
-      return 65
+      // padding: 8px 0 + item-header + item-sub
+      return 55
     case 'work': {
       const desc = data?.description || ''
       const descLines = desc ? Math.ceil(desc.length / CHARS_PER_LINE) : 0
-      // padding: 12px 0 + header + sub + desc
-      return 70 + descLines * 22
+      // padding: 8px 0 + header + sub + desc (line-height: 1.6)
+      return 55 + descLines * 20
     }
     case 'project': {
       const desc = data?.description || ''
       const descLines = desc ? Math.ceil(desc.length / CHARS_PER_LINE) : 0
-      return 70 + descLines * 22
+      return 55 + descLines * 20
     }
     case 'skill': {
       const desc = data?.description || ''
       const descLines = desc ? Math.ceil(desc.length / CHARS_PER_LINE) : 0
-      // padding: 8px 0 + name + level + desc
-      return 40 + descLines * 21
+      return 35 + descLines * 18
     }
-    default: return 30
+    case 'skills-group': {
+      // 技能列表
+      const skills = data || []
+      let totalHeight = 8
+      skills.forEach((skill: any) => {
+        const descLines = skill.description ? Math.ceil(skill.description.length / CHARS_PER_LINE) : 0
+        // 每个技能: header 25px + desc (每行18px) + padding 8px
+        totalHeight += 25 + descLines * 18 + 8
+      })
+      return Math.max(totalHeight, 40)
+    }
+    default: return 25
   }
 }
 
 // 分页计算
 const paginatedContent = computed(() => {
   // A4纸高度 1123px
-  // 头部区域（第一页）: padding 24px * 2 + 内容约 80px = 128px
-  // 页面内容区域 padding: 16px 32px
-  // 页脚: 20px bottom + 12px font = 32px
-  // 第一页可用高度: 1123 - 128(头部) - 32(上padding) - 32(页脚) = 931px
-  // 后续页可用高度: 1123 - 32(上padding) - 32(页脚) = 1059px
+  // 头部区域（第一页）: padding 20px * 2 + 内容约 70px = 110px
+  // 页面内容区域 padding: 12px 28px
+  // 页脚: 16px bottom + 11px font = 27px
+  // 第一页可用高度: 1123 - 110(头部) - 24(上下padding) - 27(页脚) = 962px
+  // 后续页可用高度: 1123 - 24(上下padding) - 27(页脚) = 1072px
   
-  const FIRST_PAGE_HEIGHT = 900  // 第一页可用内容高度（有头部）
-  const OTHER_PAGE_HEIGHT = 1040 // 其他页可用内容高度
+  const FIRST_PAGE_HEIGHT = 950  // 第一页可用内容高度（有头部）
+  const OTHER_PAGE_HEIGHT = 1060 // 其他页可用内容高度
   
   const blocks: any[] = []
   
@@ -469,10 +637,10 @@ const paginatedContent = computed(() => {
     form.projects.forEach(proj => blocks.push({ type: 'project', data: proj }))
   }
   
-  // 技能特长
+  // 技能特长 - 作为一个整体块显示
   if (form.skills.length > 0) {
     blocks.push({ type: 'section-title', icon: '⭐', title: '技能特长' })
-    form.skills.forEach(skill => blocks.push({ type: 'skill', data: skill }))
+    blocks.push({ type: 'skills-group', data: form.skills })
   }
   
   if (blocks.length === 0) {
@@ -632,6 +800,205 @@ const handleDownload = async () => {
   }
 }
 
+// AI点评简历
+const handleAiReview = async () => {
+  if (!resumeId.value) {
+    ElMessage.warning('请先保存简历')
+    return
+  }
+  
+  reviewing.value = true
+  reviewContent.value = ''
+  reviewDialogVisible.value = true
+  
+  try {
+    const res = await aiReviewResume(resumeId.value)
+    if (res.code === 200 && res.data) {
+      reviewContent.value = res.data
+    } else {
+      reviewContent.value = '点评失败：' + (res.msg || '未知错误')
+    }
+  } catch (error: any) {
+    reviewContent.value = '点评失败：' + (error.message || '请稍后重试')
+  } finally {
+    reviewing.value = false
+  }
+}
+
+// 简单的Markdown渲染
+const renderMarkdown = (text: string) => {
+  if (!text) return ''
+  return text
+    .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+    .replace(/^## (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^# (.+)$/gm, '<h2>$1</h2>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n/g, '<br>')
+    .replace(/^/, '<p>')
+    .replace(/$/, '</p>')
+}
+
+// 检查是否有现有内容
+const hasExistingContent = computed(() => {
+  return form.realName || form.phone || form.email || 
+         form.educations.length > 0 || form.workExperiences.length > 0 ||
+         form.projects.length > 0 || form.skills.length > 0 || form.summary
+})
+
+// 上传PDF简历
+const handleUploadPdf = () => {
+  pdfInputRef.value?.click()
+}
+
+// 处理PDF文件选择
+const handlePdfFileChange = async (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  
+  // 重置input，允许重复选择同一文件
+  input.value = ''
+  
+  // 验证文件格式
+  if (!file.name.toLowerCase().endsWith('.pdf')) {
+    ElMessage.error('请选择PDF格式的文件')
+    return
+  }
+  
+  // 验证文件大小 (10MB)
+  if (file.size > 10 * 1024 * 1024) {
+    ElMessage.error('文件大小不能超过10MB')
+    return
+  }
+  
+  parsing.value = true
+  try {
+    const res = await parseResumePdf(file)
+    if (res.code === 200 && res.data) {
+      parsedData.value = res.data
+      parseResultVisible.value = true
+    } else {
+      ElMessage.error(res.msg || '解析失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '解析失败，请检查PDF文件')
+  } finally {
+    parsing.value = false
+  }
+}
+
+// 确认导入解析结果
+const handleConfirmImport = () => {
+  if (!parsedData.value) return
+  
+  const data = parsedData.value
+  
+  if (importMode.value === 'replace') {
+    // 覆盖模式
+    if (data.realName) form.realName = data.realName
+    if (data.phone) form.phone = data.phone
+    if (data.email) form.email = data.email
+    if (data.expectedPosition) form.expectedPosition = data.expectedPosition
+    if (data.expectedSalary) form.expectedSalary = data.expectedSalary
+    if (data.expectedCity) form.expectedCity = data.expectedCity
+    if (data.summary) form.summary = data.summary
+    
+    if (data.educations?.length) {
+      form.educations = data.educations.map(edu => ({
+        schoolName: edu.schoolName || '',
+        major: edu.major || '',
+        degree: edu.degree || '',
+        startDate: edu.startDate || '',
+        endDate: edu.endDate || ''
+      }))
+    }
+    
+    if (data.workExperiences?.length) {
+      form.workExperiences = data.workExperiences.map(work => ({
+        companyName: work.companyName || '',
+        position: work.position || '',
+        startDate: work.startDate || '',
+        endDate: work.endDate || '',
+        isCurrent: work.isCurrent === 1,
+        description: work.description || ''
+      }))
+    }
+    
+    if (data.projects?.length) {
+      form.projects = data.projects.map(proj => ({
+        projectName: proj.projectName || '',
+        role: proj.role || '',
+        startDate: proj.startDate || '',
+        endDate: proj.endDate || '',
+        description: proj.description || ''
+      }))
+    }
+    
+    if (data.skills?.length) {
+      form.skills = data.skills.map(skill => ({
+        skillName: skill.skillName || '',
+        level: skill.level || '',
+        description: skill.description || ''
+      }))
+    }
+  } else {
+    // 追加模式
+    if (data.educations?.length) {
+      data.educations.forEach(edu => {
+        form.educations.push({
+          schoolName: edu.schoolName || '',
+          major: edu.major || '',
+          degree: edu.degree || '',
+          startDate: edu.startDate || '',
+          endDate: edu.endDate || ''
+        })
+      })
+    }
+    
+    if (data.workExperiences?.length) {
+      data.workExperiences.forEach(work => {
+        form.workExperiences.push({
+          companyName: work.companyName || '',
+          position: work.position || '',
+          startDate: work.startDate || '',
+          endDate: work.endDate || '',
+          isCurrent: work.isCurrent === 1,
+          description: work.description || ''
+        })
+      })
+    }
+    
+    if (data.projects?.length) {
+      data.projects.forEach(proj => {
+        form.projects.push({
+          projectName: proj.projectName || '',
+          role: proj.role || '',
+          startDate: proj.startDate || '',
+          endDate: proj.endDate || '',
+          description: proj.description || ''
+        })
+      })
+    }
+    
+    if (data.skills?.length) {
+      data.skills.forEach(skill => {
+        form.skills.push({
+          skillName: skill.skillName || '',
+          level: skill.level || '',
+          description: skill.description || ''
+        })
+      })
+    }
+  }
+  
+  parseResultVisible.value = false
+  parsedData.value = null
+  ElMessage.success('导入成功')
+}
+
 // 生成打印用HTML
 const generatePrintHTML = () => {
   const pages = paginatedContent.value
@@ -781,6 +1148,45 @@ const generatePrintHTML = () => {
     .skill-name { font-size: 11px; font-weight: 600; color: #1a1a2e; }
     .skill-level { font-size: 9px; color: #67C23A; padding: 1px 5px; background: rgba(103,194,58,0.1); border-radius: 3px; }
     .skill-desc { width: 100%; font-size: 10px; color: #606266; line-height: 1.4; margin: 2px 0 0; }
+    
+    .skills-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 0;
+    }
+    .skill-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      background: #f0f9eb;
+      border: 1px solid #e1f3d8;
+      border-radius: 4px;
+      font-size: 11px;
+      color: #67C23A;
+    }
+    .skill-tag-level {
+      font-size: 9px;
+      color: #909399;
+      padding-left: 4px;
+      border-left: 1px solid #e1f3d8;
+    }
+    
+    .skills-list {
+      padding: 6px 0;
+    }
+    .skill-list-item {
+      padding: 8px 0;
+      border-bottom: 1px dashed #e0e0e0;
+    }
+    .skill-list-item:last-child { border-bottom: none; }
+    .skill-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
   </style>
   ${pagesHTML}
 </div>`
@@ -880,6 +1286,7 @@ const loadTemplate = async (templateId: number) => {
 onMounted(async () => {
   const id = route.params.id
   const templateId = route.query.templateId as string
+  const fromPdf = route.query.fromPdf as string
   
   if (id && id !== 'new') {
     resumeId.value = Number(id)
@@ -888,8 +1295,78 @@ onMounted(async () => {
   } else {
     // 新建简历
     await loadUserInfo()
-    // 如果有模板ID，加载模板数据
-    if (templateId) {
+    
+    // 如果是从PDF解析跳转过来的
+    if (fromPdf === 'true') {
+      const parsedDataStr = sessionStorage.getItem('parsedResumeData')
+      if (parsedDataStr) {
+        try {
+          const data = JSON.parse(parsedDataStr)
+          // 填充解析的数据
+          if (data.realName) form.realName = data.realName
+          if (data.phone) form.phone = data.phone
+          if (data.email) form.email = data.email
+          if (data.expectedPosition) form.expectedPosition = data.expectedPosition
+          if (data.expectedSalary) form.expectedSalary = data.expectedSalary
+          if (data.expectedCity) form.expectedCity = data.expectedCity
+          if (data.summary) form.summary = data.summary
+          
+          if (data.educations?.length) {
+            form.educations = data.educations.map((edu: any) => ({
+              schoolName: edu.schoolName || '',
+              major: edu.major || '',
+              degree: edu.degree || '',
+              startDate: edu.startDate || '',
+              endDate: edu.endDate || ''
+            }))
+          }
+          
+          if (data.workExperiences?.length) {
+            form.workExperiences = data.workExperiences.map((work: any) => ({
+              companyName: work.companyName || '',
+              position: work.position || '',
+              startDate: work.startDate || '',
+              endDate: work.endDate || '',
+              isCurrent: work.isCurrent === 1,
+              description: work.description || ''
+            }))
+          }
+          
+          if (data.projects?.length) {
+            form.projects = data.projects.map((proj: any) => ({
+              projectName: proj.projectName || '',
+              role: proj.role || '',
+              startDate: proj.startDate || '',
+              endDate: proj.endDate || '',
+              description: proj.description || ''
+            }))
+          }
+          
+          if (data.skills?.length) {
+            form.skills = data.skills.map((skill: any) => ({
+              skillName: skill.skillName || '',
+              level: skill.level || '',
+              description: skill.description || ''
+            }))
+          }
+          
+          // 自动命名
+          if (data.expectedPosition) {
+            form.resumeName = `${data.expectedPosition}简历`
+          } else if (data.realName) {
+            form.resumeName = `${data.realName}的简历`
+          }
+          
+          ElMessage.success('PDF简历解析成功，请检查并完善信息')
+        } catch (e) {
+          console.error('解析PDF数据失败', e)
+        } finally {
+          // 清除sessionStorage
+          sessionStorage.removeItem('parsedResumeData')
+        }
+      }
+    } else if (templateId) {
+      // 如果有模板ID，加载模板数据
       await loadTemplate(Number(templateId))
     }
   }
@@ -902,6 +1379,77 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   background: #f0f2f5;
+}
+
+// PDF解析结果弹窗样式
+.parse-result-dialog {
+  max-height: 60vh;
+  overflow-y: auto;
+  
+  .parsed-content {
+    .parsed-section {
+      margin-bottom: 20px;
+      
+      h4 {
+        margin: 0 0 12px 0;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #ebeef5;
+        color: #303133;
+        font-size: 14px;
+      }
+      
+      .parsed-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+      
+      .parsed-item {
+        label {
+          display: block;
+          font-size: 12px;
+          color: #909399;
+          margin-bottom: 4px;
+        }
+      }
+      
+      .parsed-item-card {
+        padding: 8px 12px;
+        background: #f5f7fa;
+        border-radius: 4px;
+        margin-bottom: 8px;
+        font-size: 13px;
+        color: #606266;
+      }
+      
+      .skill-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      
+      .skill-list-preview {
+        .skill-preview-item {
+          padding: 10px;
+          background: #f5f7fa;
+          border-radius: 6px;
+          margin-bottom: 10px;
+          
+          .skill-preview-header {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+          }
+        }
+      }
+    }
+  }
+  
+  .import-options {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #ebeef5;
+  }
 }
 
 .top-bar {
@@ -1124,21 +1672,21 @@ onMounted(async () => {
   .resume-header {
     display: flex;
     align-items: center;
-    gap: 20px;
-    padding: 24px 32px;
+    gap: 16px;
+    padding: 20px 28px;
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
     
     .header-avatar {
       flex-shrink: 0;
-      width: 80px;
-      height: 80px;
+      width: 70px;
+      height: 70px;
       
       img {
         width: 100%;
         height: 100%;
         border-radius: 50%;
         object-fit: cover;
-        border: 3px solid rgba(255,255,255,0.2);
+        border: 2px solid rgba(255,255,255,0.2);
       }
     }
     
@@ -1146,30 +1694,30 @@ onMounted(async () => {
       flex: 1;
       
       .header-name {
-        font-size: 28px;
+        font-size: 24px;
         font-weight: 700;
         color: #fff;
-        margin-bottom: 8px;
+        margin-bottom: 6px;
       }
       
       .header-expect {
         display: flex;
-        gap: 16px;
-        font-size: 14px;
+        gap: 12px;
+        font-size: 13px;
         color: #67C23A;
-        margin-bottom: 8px;
+        margin-bottom: 6px;
         
         span:not(:last-child)::after {
           content: '·';
-          margin-left: 16px;
+          margin-left: 12px;
           color: #67C23A;
         }
       }
       
       .header-contact {
         display: flex;
-        gap: 24px;
-        font-size: 14px;
+        gap: 20px;
+        font-size: 13px;
         color: rgba(255,255,255,0.9);
       }
     }
@@ -1177,17 +1725,17 @@ onMounted(async () => {
   
   // 页面主体
   .page-body {
-    padding: 16px 32px;
+    padding: 12px 28px;
   }
   
   // 区块标题
   .section-title {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 700;
     color: #1a1a2e;
-    padding-bottom: 8px;
-    margin: 16px 0 12px;
-    border-bottom: 3px solid #67C23A;
+    padding-bottom: 6px;
+    margin: 12px 0 8px;
+    border-bottom: 2px solid #67C23A;
     
     &:first-child {
       margin-top: 0;
@@ -1196,15 +1744,15 @@ onMounted(async () => {
   
   // 自我评价
   .summary-text {
-    font-size: 14px;
+    font-size: 13px;
     color: #333;
-    line-height: 1.8;
+    line-height: 1.7;
     text-align: justify;
   }
   
   // 经历条目
   .resume-item {
-    padding: 12px 0;
+    padding: 8px 0;
     border-bottom: 1px dashed #e0e0e0;
     
     &:last-child {
@@ -1215,30 +1763,30 @@ onMounted(async () => {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
       
       .item-name {
-        font-size: 16px;
+        font-size: 14px;
         font-weight: 600;
         color: #1a1a2e;
       }
       
       .item-date {
-        font-size: 13px;
+        font-size: 12px;
         color: #909399;
       }
     }
     
     .item-sub {
-      font-size: 14px;
+      font-size: 13px;
       color: #67C23A;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
     
     .item-desc {
-      font-size: 13px;
+      font-size: 12px;
       color: #606266;
-      line-height: 1.7;
+      line-height: 1.6;
       white-space: pre-wrap;
     }
   }
@@ -1248,8 +1796,8 @@ onMounted(async () => {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    padding: 8px 0;
+    gap: 6px;
+    padding: 6px 0;
     border-bottom: 1px dashed #e0e0e0;
     
     &:last-child {
@@ -1257,36 +1805,105 @@ onMounted(async () => {
     }
     
     .skill-name {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
       color: #1a1a2e;
     }
     
     .skill-level {
-      font-size: 12px;
+      font-size: 11px;
       color: #67C23A;
-      padding: 2px 8px;
+      padding: 1px 6px;
       background: rgba(103, 194, 58, 0.1);
-      border-radius: 4px;
+      border-radius: 3px;
     }
     
     .skill-desc {
       width: 100%;
-      font-size: 13px;
+      font-size: 12px;
       color: #606266;
-      line-height: 1.6;
-      margin-top: 4px;
+      line-height: 1.5;
+      margin-top: 3px;
+    }
+  }
+  
+  // 技能标签组
+  .skills-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 0;
+    
+    .skill-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      background: #f0f9eb;
+      border: 1px solid #e1f3d8;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #67C23A;
+      
+      .skill-tag-level {
+        font-size: 10px;
+        color: #909399;
+        padding-left: 4px;
+        border-left: 1px solid #e1f3d8;
+      }
+    }
+  }
+  
+  // 技能列表（包含描述）
+  .skills-list {
+    padding: 4px 0;
+    
+    .skill-list-item {
+      padding: 6px 0;
+      border-bottom: 1px dashed #e0e0e0;
+      
+      &:last-child {
+        border-bottom: none;
+      }
+      
+      .skill-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 3px;
+        
+        .skill-name {
+          font-size: 13px;
+          font-weight: 600;
+          color: #1a1a2e;
+        }
+        
+        .skill-level {
+          font-size: 11px;
+          color: #67C23A;
+          padding: 1px 6px;
+          background: rgba(103, 194, 58, 0.1);
+          border-radius: 3px;
+        }
+      }
+      
+      .skill-desc {
+        font-size: 12px;
+        color: #606266;
+        line-height: 1.5;
+        margin: 0;
+      }
     }
   }
   
   // 页脚
   .page-footer {
     position: absolute;
-    bottom: 20px;
+    bottom: 16px;
     left: 0;
     right: 0;
     text-align: center;
-    font-size: 12px;
+    font-size: 11px;
     color: #909399;
   }
 }
@@ -1300,5 +1917,77 @@ onMounted(async () => {
 .pdf-dialog-content {
   height: 70vh;
   min-height: 500px;
+}
+
+// AI点评弹窗
+.review-dialog-content {
+  max-height: 70vh;
+  overflow-y: auto;
+  
+  .loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    
+    .loading-spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid #e4e7ed;
+      border-top-color: #67C23A;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    p {
+      margin-top: 20px;
+      color: #909399;
+      font-size: 14px;
+    }
+  }
+  
+  .review-content {
+    line-height: 1.8;
+    color: #303133;
+    
+    :deep(h2) {
+      font-size: 20px;
+      color: #1a1a2e;
+      margin: 24px 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #67C23A;
+    }
+    
+    :deep(h3) {
+      font-size: 17px;
+      color: #303133;
+      margin: 20px 0 10px;
+    }
+    
+    :deep(h4) {
+      font-size: 15px;
+      color: #606266;
+      margin: 16px 0 8px;
+    }
+    
+    :deep(li) {
+      margin: 8px 0;
+      padding-left: 8px;
+      list-style-position: inside;
+    }
+    
+    :deep(strong) {
+      color: #67C23A;
+    }
+    
+    :deep(p) {
+      margin: 12px 0;
+    }
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 </style>

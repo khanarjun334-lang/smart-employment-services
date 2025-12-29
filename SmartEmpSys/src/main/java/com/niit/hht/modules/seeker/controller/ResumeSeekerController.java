@@ -3,7 +3,10 @@ package com.niit.hht.modules.seeker.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.niit.hht.common.result.Result;
 import com.niit.hht.common.utils.SecurityUtils;
+import com.niit.hht.modules.seeker.dto.ParsedResumeDTO;
 import com.niit.hht.modules.seeker.dto.ResumeDTO;
+import com.niit.hht.modules.seeker.service.ResumeAiReviewService;
+import com.niit.hht.modules.seeker.service.ResumePdfParseService;
 import com.niit.hht.modules.seeker.service.ResumePdfService;
 import com.niit.hht.modules.seeker.service.ResumeService;
 import io.swagger.annotations.Api;
@@ -13,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.validation.Valid;
 import java.net.URLEncoder;
@@ -28,6 +32,10 @@ public class ResumeSeekerController {
 
     private final ResumeService resumeService;
     private final ResumePdfService resumePdfService;
+    private final ResumePdfParseService resumePdfParseService;
+    private final ResumeAiReviewService resumeAiReviewService;
+    
+    private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
     /**
      * 创建简历
@@ -152,5 +160,45 @@ public class ResumeSeekerController {
         return ResponseEntity.ok()
                 .headers(headers)
                 .body(pdfBytes);
+    }
+    
+    /**
+     * 解析PDF简历
+     */
+    @ApiOperation("解析PDF简历")
+    @PostMapping("/parse-pdf")
+    public Result<ParsedResumeDTO> parsePdfResume(@RequestParam("file") MultipartFile file) {
+        // 验证文件格式
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null || !originalFilename.toLowerCase().endsWith(".pdf")) {
+            return Result.failure("请选择PDF格式的文件");
+        }
+        
+        // 验证Content-Type
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.equals("application/pdf")) {
+            return Result.failure("请选择PDF格式的文件");
+        }
+        
+        // 验证文件大小
+        if (file.getSize() > MAX_FILE_SIZE) {
+            return Result.failure("文件大小不能超过10MB");
+        }
+        
+        // 解析PDF
+        ParsedResumeDTO result = resumePdfParseService.parsePdfResume(file);
+        return Result.success(result);
+    }
+    
+    /**
+     * AI点评简历
+     */
+    @ApiOperation("AI点评简历")
+    @GetMapping("/{id}/ai-review")
+    public Result<String> aiReviewResume(@PathVariable Long id) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        ResumeDTO dto = resumeService.getResumeDetail(id, userId);
+        String review = resumeAiReviewService.reviewResume(dto);
+        return Result.success(review);
     }
 }

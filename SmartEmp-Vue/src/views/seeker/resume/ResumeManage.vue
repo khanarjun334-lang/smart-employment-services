@@ -6,11 +6,26 @@
         <h2 class="page-title">我的简历</h2>
         <p class="page-desc">管理您的简历，让HR更快找到您</p>
       </div>
-      <button class="create-btn" @click="showTemplateDialog">
-        <span class="btn-icon">+</span>
-        创建简历
-      </button>
+      <div class="header-actions">
+        <button class="upload-btn" @click="handleUploadPdf" :disabled="parsing">
+          <span class="btn-icon">📄</span>
+          {{ parsing ? '解析中...' : '上传PDF简历' }}
+        </button>
+        <button class="create-btn" @click="showTemplateDialog">
+          <span class="btn-icon">+</span>
+          创建简历
+        </button>
+      </div>
     </div>
+
+    <!-- 隐藏的文件上传input -->
+    <input 
+      ref="pdfInputRef"
+      type="file" 
+      accept=".pdf,application/pdf" 
+      style="display: none"
+      @change="handlePdfFileChange"
+    />
 
     <!-- 简历列表 -->
     <div class="resume-list">
@@ -55,6 +70,9 @@
           <button class="action-btn primary" @click="handleEdit(resume)">
             <span>✏️</span> 编辑
           </button>
+          <button class="action-btn ai-review" @click="handleAiReview(resume)">
+            <span>🤖</span> AI点评
+          </button>
           <button class="action-btn" @click="handleDownload(resume)">
             <span>⬇️</span> 下载
           </button>
@@ -72,10 +90,16 @@
         <div class="empty-icon">📝</div>
         <p class="empty-text">暂无简历</p>
         <p class="empty-hint">创建一份简历，开启您的求职之旅</p>
-        <button class="create-btn" @click="showTemplateDialog">
-          <span class="btn-icon">+</span>
-          创建简历
-        </button>
+        <div class="empty-actions">
+          <button class="upload-btn" @click="handleUploadPdf" :disabled="parsing">
+            <span class="btn-icon">📄</span>
+            上传PDF简历
+          </button>
+          <button class="create-btn" @click="showTemplateDialog">
+            <span class="btn-icon">+</span>
+            创建简历
+          </button>
+        </div>
       </div>
     </div>
 
@@ -139,6 +163,24 @@
 
     <!-- Toast提示 -->
     <div v-if="toast.show" :class="['toast', toast.type]">{{ toast.message }}</div>
+
+    <!-- AI点评弹窗 -->
+    <div v-if="reviewDialogVisible" class="review-dialog-overlay" @click.self="reviewDialogVisible = false">
+      <div class="review-dialog">
+        <div class="dialog-header">
+          <h3>🤖 AI简历点评</h3>
+          <span class="resume-name" v-if="currentReviewResume">{{ currentReviewResume.resumeName }}</span>
+          <button class="close-btn" @click="reviewDialogVisible = false">×</button>
+        </div>
+        <div class="dialog-body">
+          <div v-if="reviewing" class="loading-state">
+            <div class="loading-spinner"></div>
+            <p>AI正在分析您的简历，请稍候...</p>
+          </div>
+          <div v-else class="review-content" v-html="renderMarkdown(reviewContent)"></div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -146,7 +188,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '@/utils/request'
-import { downloadResumePdf } from '@/api/seeker/resume'
+import { downloadResumePdf, parseResumePdf, aiReviewResume } from '@/api/seeker/resume'
 
 const router = useRouter()
 const resumeList = ref<any[]>([])
@@ -155,6 +197,16 @@ const templateList = ref<any[]>([])
 const templateLoading = ref(false)
 const selectedCategory = ref('')
 const categories = ['技术类', '产品类', '设计类', '销售类', '通用']
+
+// PDF上传相关
+const pdfInputRef = ref<HTMLInputElement | null>(null)
+const parsing = ref(false)
+
+// AI点评相关
+const reviewing = ref(false)
+const reviewDialogVisible = ref(false)
+const reviewContent = ref('')
+const currentReviewResume = ref<any>(null)
 
 // Toast
 const toast = ref({ show: false, message: '', type: 'success' })
@@ -229,6 +281,51 @@ const handleEdit = (resume: any) => {
   router.push(`/seeker/resume/edit/${resume.id}`)
 }
 
+// 上传PDF简历
+const handleUploadPdf = () => {
+  pdfInputRef.value?.click()
+}
+
+// 处理PDF文件选择
+const handlePdfFileChange = async (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  
+  // 重置input
+  input.value = ''
+  
+  // 验证文件格式
+  if (!file.name.toLowerCase().endsWith('.pdf')) {
+    showToast('请选择PDF格式的文件', 'error')
+    return
+  }
+  
+  // 验证文件大小 (10MB)
+  if (file.size > 10 * 1024 * 1024) {
+    showToast('文件大小不能超过10MB', 'error')
+    return
+  }
+  
+  parsing.value = true
+  showToast('正在解析PDF...')
+  
+  try {
+    const res = await parseResumePdf(file)
+    if (res.code === 200 && res.data) {
+      // 将解析数据存储到sessionStorage，然后跳转到编辑页面
+      sessionStorage.setItem('parsedResumeData', JSON.stringify(res.data))
+      router.push('/seeker/resume/edit/new?fromPdf=true')
+    } else {
+      showToast(res.msg || '解析失败', 'error')
+    }
+  } catch (error: any) {
+    showToast(error.message || '解析失败，请检查PDF文件', 'error')
+  } finally {
+    parsing.value = false
+  }
+}
+
 // 下载简历PDF
 const handleDownload = async (resume: any) => {
   try {
@@ -237,6 +334,27 @@ const handleDownload = async (resume: any) => {
     showToast('下载成功')
   } catch (error: any) {
     showToast(error.message || '下载失败', 'error')
+  }
+}
+
+// AI点评简历
+const handleAiReview = async (resume: any) => {
+  currentReviewResume.value = resume
+  reviewing.value = true
+  reviewContent.value = ''
+  reviewDialogVisible.value = true
+  
+  try {
+    const res = await aiReviewResume(resume.id)
+    if (res.code === 200 && res.data) {
+      reviewContent.value = res.data
+    } else {
+      reviewContent.value = '点评失败：' + (res.msg || '未知错误')
+    }
+  } catch (error: any) {
+    reviewContent.value = '点评失败：' + (error.message || '请稍后重试')
+  } finally {
+    reviewing.value = false
   }
 }
 
@@ -280,6 +398,27 @@ const formatTime = (time: string) => {
   return date.toLocaleDateString()
 }
 
+// 简单的Markdown渲染
+const renderMarkdown = (text: string) => {
+  if (!text) return ''
+  return text
+    // 标题
+    .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+    .replace(/^## (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^# (.+)$/gm, '<h2>$1</h2>')
+    // 粗体
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    // 列表
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>')
+    // 段落
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n/g, '<br>')
+    // 包装
+    .replace(/^/, '<p>')
+    .replace(/$/, '</p>')
+}
+
 onMounted(() => {
   loadResumeList()
 })
@@ -313,6 +452,29 @@ onMounted(() => {
         margin: 0;
       }
     }
+    
+    .header-actions {
+      display: flex;
+      gap: 12px;
+    }
+  }
+  
+  .upload-btn {
+    background: #409EFF;
+    color: #fff;
+    border: none;
+    padding: 12px 24px;
+    font-size: 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.3s;
+    
+    &:hover { background: #66B1FF; }
+    &:disabled { background: #a0cfff; cursor: not-allowed; }
+    .btn-icon { font-size: 18px; }
   }
   
   .create-btn {
@@ -445,6 +607,14 @@ onMounted(() => {
             color: #fff;
             &:hover { background: #85CE61; }
           }
+          &.ai-review {
+            border-color: #409EFF;
+            color: #409EFF;
+            &:hover { 
+              background: #409EFF; 
+              color: #fff;
+            }
+          }
           &.danger:hover { border-color: #f56c6c; color: #f56c6c; }
         }
       }
@@ -460,6 +630,11 @@ onMounted(() => {
       .empty-icon { font-size: 80px; margin-bottom: 20px; }
       .empty-text { font-size: 18px; color: #606266; margin: 0 0 8px 0; }
       .empty-hint { font-size: 14px; color: #909399; margin: 0 0 24px 0; }
+      .empty-actions {
+        display: flex;
+        justify-content: center;
+        gap: 16px;
+      }
     }
   }
 }
@@ -651,6 +826,132 @@ onMounted(() => {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+// AI点评弹窗
+.review-dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  
+  .review-dialog {
+    background: #fff;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 800px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    
+    .dialog-header {
+      display: flex;
+      align-items: center;
+      padding: 20px 24px;
+      border-bottom: 1px solid #ebeef5;
+      
+      h3 { 
+        margin: 0; 
+        font-size: 18px; 
+        color: #303133;
+      }
+      .resume-name {
+        margin-left: 12px;
+        padding: 4px 12px;
+        background: #f0f9eb;
+        color: #67C23A;
+        border-radius: 4px;
+        font-size: 14px;
+      }
+      .close-btn {
+        margin-left: auto;
+        background: none;
+        border: none;
+        font-size: 24px;
+        color: #909399;
+        cursor: pointer;
+        &:hover { color: #606266; }
+      }
+    }
+    
+    .dialog-body {
+      padding: 24px;
+      overflow-y: auto;
+      flex: 1;
+      
+      .loading-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 60px 20px;
+        
+        .loading-spinner {
+          width: 48px;
+          height: 48px;
+          border: 4px solid #e4e7ed;
+          border-top-color: #67C23A;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+        }
+        
+        p {
+          margin-top: 20px;
+          color: #909399;
+          font-size: 14px;
+        }
+      }
+      
+      .review-content {
+        line-height: 1.8;
+        color: #303133;
+        
+        h2 {
+          font-size: 20px;
+          color: #1a1a2e;
+          margin: 24px 0 12px;
+          padding-bottom: 8px;
+          border-bottom: 2px solid #67C23A;
+        }
+        
+        h3 {
+          font-size: 17px;
+          color: #303133;
+          margin: 20px 0 10px;
+        }
+        
+        h4 {
+          font-size: 15px;
+          color: #606266;
+          margin: 16px 0 8px;
+        }
+        
+        li {
+          margin: 8px 0;
+          padding-left: 8px;
+          list-style-position: inside;
+        }
+        
+        strong {
+          color: #67C23A;
+        }
+        
+        p {
+          margin: 12px 0;
+        }
+      }
+    }
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 @media (max-width: 768px) {

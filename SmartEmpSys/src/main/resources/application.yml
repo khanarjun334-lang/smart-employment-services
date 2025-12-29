@@ -54,6 +54,13 @@ file:
   upload-path: ./uploads/
   access-path: /uploads/**
 
+# DeepSeek AI配置
+deepseek:
+  api-key: sk-939907be59a34e2197b3ff0686006e6b
+  api-url: https://api.deepseek.com/v1/chat/completions
+  model: deepseek-chat
+  timeout: 120
+
 # 批量操作配置
 batch:
   operation:
