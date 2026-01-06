@@ -6,6 +6,8 @@ import com.niit.hht.common.result.PageResult;
 import com.niit.hht.common.result.Result;
 import com.niit.hht.modules.company.entity.Company;
 import com.niit.hht.modules.company.service.CompanyService;
+import com.niit.hht.modules.job.entity.JobPosition;
+import com.niit.hht.modules.job.service.JobPositionService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
@@ -13,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 /**
  * 求职者端企业浏览控制器
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.*;
 public class CompanySeekerController {
 
     private final CompanyService companyService;
+    private final JobPositionService jobPositionService;
 
     /**
      * 分页查询企业列表（只显示已认证的企业）
@@ -65,6 +70,15 @@ public class CompanySeekerController {
         wrapper.orderByDesc(Company::getCreateTime);
         Page<Company> result = companyService.page(p, wrapper);
         
+        // 为每个公司填充在招职位数量
+        for (Company company : result.getRecords()) {
+            LambdaQueryWrapper<JobPosition> jobWrapper = new LambdaQueryWrapper<>();
+            jobWrapper.eq(JobPosition::getCompanyId, company.getId())
+                      .eq(JobPosition::getStatus, 1);
+            long jobCount = jobPositionService.count(jobWrapper);
+            company.setJobCount(jobCount);
+        }
+        
         log.info("查询结果: total={}", result.getTotal());
         
         return Result.success(PageResult.from(result));
@@ -81,6 +95,47 @@ public class CompanySeekerController {
         if (company == null) {
             return Result.failure("企业不存在");
         }
+        
+        // 填充在招职位数量
+        LambdaQueryWrapper<JobPosition> jobWrapper = new LambdaQueryWrapper<>();
+        jobWrapper.eq(JobPosition::getCompanyId, id)
+                  .eq(JobPosition::getStatus, 1);
+        long jobCount = jobPositionService.count(jobWrapper);
+        company.setJobCount(jobCount);
+        
         return Result.success(company);
+    }
+
+    /**
+     * 获取企业在招职位列表
+     */
+    @ApiOperation("获取企业在招职位列表")
+    @GetMapping("/{id}/jobs")
+    public Result<List<JobPosition>> getCompanyJobs(@ApiParam("企业ID") @PathVariable Long id) {
+        log.info("查询企业在招职位: companyId={}", id);
+        
+        LambdaQueryWrapper<JobPosition> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(JobPosition::getCompanyId, id)
+               .eq(JobPosition::getStatus, 1)  // 只查询已发布的职位
+               .orderByDesc(JobPosition::getCreateTime);
+        
+        List<JobPosition> jobs = jobPositionService.list(wrapper);
+        log.info("查询到 {} 个在招职位", jobs.size());
+        
+        return Result.success(jobs);
+    }
+    
+    /**
+     * 统计企业在招职位数量
+     */
+    @ApiOperation("统计企业在招职位数量")
+    @GetMapping("/{id}/jobs/count")
+    public Result<Long> countCompanyJobs(@ApiParam("企业ID") @PathVariable Long id) {
+        LambdaQueryWrapper<JobPosition> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(JobPosition::getCompanyId, id)
+               .eq(JobPosition::getStatus, 1);
+        
+        long count = jobPositionService.count(wrapper);
+        return Result.success(count);
     }
 }
